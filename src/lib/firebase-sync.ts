@@ -12,6 +12,7 @@ import {
   getDoc,
   onSnapshot,
   setDoc,
+  updateDoc,
   type Unsubscribe,
 } from "firebase/firestore";
 import { getFirebaseAuth, getFirebaseDb, isFirebaseConfigured } from "./firebase";
@@ -179,10 +180,14 @@ export async function upsertUserProfileDoc(
       ? account.status
       : "active";
 
+  const userRef = doc(db, "users", uid);
+
   try {
-    await setDoc(
-      doc(db, "users", uid),
-      {
+    const existing = await getDoc(userRef);
+    const nowIso = new Date().toISOString();
+
+    if (!existing.exists()) {
+      const payload: Record<string, unknown> = {
         role: safeRole,
         status: safeStatus,
         name: account.name.slice(0, 100),
@@ -191,15 +196,41 @@ export async function upsertUserProfileDoc(
         city: (account.city ?? "").slice(0, 100),
         bio: (account.bio ?? "").slice(0, 500),
         initials: (account.initials ?? "SM").slice(0, 4),
-        avatarGradient: (account.avatarGradient ?? "from-teal-600 to-emerald-600").slice(0, 100),
+        avatarGradient: (
+          account.avatarGradient ?? "from-teal-600 to-emerald-600"
+        ).slice(0, 100),
         verified: false,
-        createdAt: account.createdAt || new Date().toISOString().slice(0, 10),
-        updatedAt: new Date().toISOString(),
-      },
-      { merge: true }
-    );
-  } catch {
-    // Non-blocking if rules disallow modifying immutable fields on existing doc
+        createdAt: account.createdAt || nowIso.slice(0, 10),
+        updatedAt: nowIso,
+      };
+      if (account.companyId) {
+        payload.companyId = account.companyId.slice(0, 128);
+      }
+      if (account.licenseNumber) {
+        payload.licenseNumber = account.licenseNumber.slice(0, 80);
+      }
+      await setDoc(userRef, payload);
+    } else {
+      // Only update mutable profile fields allowed by firestore.rules
+      const updates: Record<string, unknown> = {
+        name: account.name.slice(0, 100),
+        email: toFirebaseAuthEmail(account.email || account.phone),
+        phone: (account.phone ?? "").slice(0, 30),
+        city: (account.city ?? "").slice(0, 100),
+        bio: (account.bio ?? "").slice(0, 500),
+        initials: (account.initials ?? "SM").slice(0, 4),
+        avatarGradient: (
+          account.avatarGradient ?? "from-teal-600 to-emerald-600"
+        ).slice(0, 100),
+        updatedAt: nowIso,
+      };
+      if (account.licenseNumber !== undefined) {
+        updates.licenseNumber = account.licenseNumber.slice(0, 80);
+      }
+      await updateDoc(userRef, updates);
+    }
+  } catch (err) {
+    console.warn("[SealMate] Firestore user profile sync warning:", err);
   }
 }
 
