@@ -1,0 +1,289 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-jakarta), var(--font-sinhala), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --brand-primary: #0f766e;
+  --brand-primary-hover: #115e59;
+  --brand-accent: #d97706;
+  --surface-canvas: #f5f7f9;
+  --surface-elevated: rgba(255, 255, 255, 0.92);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  min-height: 100%;
+  color: #0f172a;
+  background-color: var(--surface-canvas);
+  background-image:
+    radial-gradient(ellipse 65% 45% at 0% 0%, rgba(15, 118, 110, 0.065) 0%, transparent 55%),
+    radial-gradient(ellipse 55% 40% at 100% 0%, rgba(14, 165, 233, 0.05) 0%, transparent 50%),
+    radial-gradient(ellipse 50% 35% at 50% 100%, rgba(217, 119, 6, 0.03) 0%, transparent 55%);
+  background-attachment: fixed;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Crisp architectural glass surface */
+.glass-card {
+  background: var(--surface-elevated);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+}
+
+/* Premium elevated surface card with subtle hover depth */
+.premium-surface {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.03),
+    0 8px 24px -12px rgba(15, 23, 42, 0.06);
+}
+
+/* Subtle, architectural story ring */
+.story-ring {
+  background: linear-gradient(135deg, #0f766e 0%, #0d9488 50%, #0284c7 100%);
+}
+
+/* Tabular numerals for currency, ratings, and metrics */
+.num-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Safe-area spacing for mobile PWA bottom navigation */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Hide scrollbars cleanly for horizontal stories & chips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Smooth modal & toast animations with @starting-style support */
+@keyframes modal-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toast-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes brand-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes brand-float {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes shimmer-bar {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes page-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-modal-backdrop {
+  animation: modal-backdrop-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-modal-panel {
+  animation: modal-panel-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-toast-in {
+  animation: toast-slide-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-brand-orbit {
+  animation: brand-orbit 1.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.animate-brand-float {
+  animation: brand-float 2.8s ease-in-out infinite;
+}
+
+.animate-shimmer-bar {
+  animation: shimmer-bar 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-page-in {
+  animation: page-fade-up 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(226, 232, 240, 0.6) 25%,
+    rgba(248, 250, 252, 0.95) 50%,
+    rgba(226, 232, 240, 0.6) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.5s ease-in-out infinite;
+}
+
+/* Consistent accessible focus-visible outlines */
+:where(button, a, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-modal-backdrop,
+  .animate-modal-panel,
+  .animate-toast-in,
+  .animate-brand-orbit,
+  .animate-brand-float,
+  .animate-shimmer-bar,
+  .animate-page-in,
+  .skeleton-shimmer {
+    animation: none !important;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* SealMate Dark Mode Theme */
+html.dark {
+  color-scheme: dark;
+  --surface-canvas: #0b1220;
+  --surface-elevated: rgba(15, 23, 42, 0.9);
+}
+
+html.dark body {
+  background-color: #0b1220;
+  color: #f1f5f9;
+  background-image:
+    radial-gradient(ellipse 65% 45% at 0% 0%, rgba(12, 45, 92, 0.35) 0%, transparent 55%),
+    radial-gradient(ellipse 55% 40% at 100% 0%, rgba(245, 184, 0, 0.08) 0%, transparent 50%);
+}
+
+html.dark .glass-card {
+  background: rgba(15, 23, 42, 0.88);
+  border-color: rgba(51, 65, 85, 0.75);
+}
+
+html.dark .premium-surface {
+  background: rgba(15, 23, 42, 0.94);
+  border-color: rgba(51, 65, 85, 0.8);
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/95,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80 {
+  background-color: #111c30 !important;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/70,
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-100,
+html.dark .bg-slate-100\/90,
+html.dark .bg-slate-100\/85 {
+  background-color: #19263d !important;
+}
+
+html.dark .border-slate-100,
+html.dark .border-slate-200,
+html.dark .border-slate-200\/80,
+html.dark .border-slate-200\/75,
+html.dark .border-slate-200\/90 {
+  border-color: rgba(51, 65, 85, 0.8) !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #f8fafc !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #94a3b8 !important;
+}
+
+html.dark .text-\[\#0c2d5c\] {
+  color: #f8fafc !important;
+}

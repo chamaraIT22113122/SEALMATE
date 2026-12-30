@@ -1,0 +1,206 @@
+"use client";
+
+import {
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Download,
+  FileText,
+  MapPin,
+  XCircle,
+} from "lucide-react";
+import type { ProjectQuote, SiteVisit, UserRole } from "@/types/buildlink";
+import { cn, formatCurrency } from "@/lib/utils";
+import { downloadQuotePdf } from "@/lib/pdf-quote";
+
+interface QuotesCompareViewProps {
+  role: UserRole;
+  quotes: ProjectQuote[];
+  siteVisits: SiteVisit[];
+  onUpdateQuoteStatus: (quoteId: string, status: "accepted" | "declined") => void;
+  onOpenChat: (conversationId: string) => void;
+  onNotify?: (message: string, tone?: "success" | "info" | "warning") => void;
+}
+
+export function QuotesCompareView({
+  role,
+  quotes,
+  siteVisits,
+  onUpdateQuoteStatus,
+  onOpenChat,
+  onNotify,
+}: QuotesCompareViewProps) {
+  const canDecideQuote = role === "homeowner" || role === "admin";
+  return (
+    <div className="space-y-6 pb-8">
+      <div>
+        <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 flex items-center gap-2">
+          <FileText className="h-6 w-6 text-teal-700" />
+          Quotes Comparison &amp; Site Visits
+        </h1>
+        <p className="text-sm text-slate-600 mt-0.5">
+          Compare itemized labor + material quotes side-by-side and export branded PDFs for free.
+        </p>
+      </div>
+
+      {/* Side-by-Side Quotes Grid */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {quotes.map((quote) => {
+          const materialsTotal = quote.materials.reduce(
+            (sum, m) => sum + m.quantity * m.unitPrice,
+            0
+          );
+
+          return (
+            <article
+              key={quote.id}
+              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
+              <div className="space-y-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className="font-mono text-xs font-semibold uppercase tracking-wider text-teal-700">
+                      {quote.serviceName} • {quote.id.toUpperCase()}
+                    </span>
+                    <h2 className="text-base font-bold text-slate-900 mt-0.5">
+                      {quote.title}
+                    </h2>
+                    <p className="text-xs text-slate-500">
+                      By <strong>{quote.companyName}</strong> • {quote.createdAt}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      "rounded-full px-2.5 py-1 text-[11px] font-bold uppercase",
+                      quote.status === "accepted"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : quote.status === "declined"
+                          ? "bg-rose-100 text-rose-700"
+                          : "bg-amber-100 text-amber-800"
+                    )}
+                  >
+                    {quote.status}
+                  </span>
+                </div>
+
+                {/* Breakdown */}
+                <div className="rounded-xl bg-slate-50 p-3.5 space-y-2 text-xs">
+                  {quote.materials.map((m) => (
+                    <div
+                      key={m.productId}
+                      className="flex items-center justify-between gap-2"
+                    >
+                      <span className="text-slate-700">
+                        {m.quantity} × {m.productName} ({m.brand} •{" "}
+                        <span className="uppercase">{m.tier}</span>)
+                      </span>
+                      <span className="font-semibold text-slate-900">
+                        {formatCurrency(m.quantity * m.unitPrice)}
+                      </span>
+                    </div>
+                  ))}
+                  <div className="flex items-center justify-between text-slate-600 pt-1 border-t border-slate-200">
+                    <span>Materials Subtotal</span>
+                    <span className="font-semibold">
+                      {formatCurrency(materialsTotal)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-slate-600">
+                    <span>Labor &amp; Supervision ({quote.estimatedDays} days)</span>
+                    <span className="font-semibold">
+                      {formatCurrency(quote.laborCost)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-slate-200 pt-2 text-sm font-extrabold">
+                    <span>Grand Total</span>
+                    <span className="font-mono num-tabular text-lg text-teal-700">
+                      {formatCurrency(quote.totalCost)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 text-xs text-slate-500">
+                  <span className="inline-flex items-center gap-1">
+                    <Clock className="h-3.5 w-3.5" /> Est. {quote.estimatedDays} days
+                  </span>
+                  <span>Valid until {quote.validUntil}</span>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await downloadQuotePdf(quote);
+                    onNotify?.(`Exported PDF for ${quote.id.toUpperCase()}`);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Download PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onOpenChat(quote.conversationId)}
+                  className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  Open Chat
+                </button>
+                {quote.status === "pending" && canDecideQuote && (
+                  <div className="ml-auto flex gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateQuoteStatus(quote.id, "accepted")}
+                      className="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateQuoteStatus(quote.id, "declined")}
+                      className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      Decline
+                    </button>
+                  </div>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </section>
+
+      {/* Scheduled Site Visits */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
+        <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+          <Calendar className="h-4 w-4 text-sky-600" />
+          Scheduled Site Visits ({siteVisits.length})
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {siteVisits.map((visit) => (
+            <div
+              key={visit.id}
+              className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs"
+            >
+              <div className="space-y-1">
+                <p className="font-bold text-slate-900">{visit.companyName}</p>
+                <p className="text-slate-600">
+                  {visit.date} • {visit.timeSlot}
+                </p>
+                <p className="text-slate-500 inline-flex items-center gap-1">
+                  <MapPin className="h-3.5 w-3.5 text-teal-700" />
+                  {visit.address}
+                </p>
+              </div>
+              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+                {visit.status}
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,997 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — SealMate Waterproofing Marketplace
+// ===============================================================
+//
+// Collection: users
+// Document ID: {userId} (matches Firebase Auth UID)
+// Fields:
+//   - role: string (required, enum: 'homeowner' | 'company' | 'admin', immutable for non-admins)
+//   - status: string (required, enum: 'active' | 'pending' | 'suspended' | 'deactivated')
+//   - name: string (required, 1..100 chars)
+//   - email: string (required, valid email, <= 254 chars)
+//   - phone: string (optional, 0..30 chars)
+//   - city: string (optional, 0..100 chars)
+//   - bio: string (optional, 0..500 chars)
+//   - initials: string (optional, 1..4 chars)
+//   - avatarGradient: string (optional, 1..100 chars)
+//   - verified: bool (required, must be false on self-registration, immutable for non-admins)
+//   - twoFactorEnabled: bool (optional)
+//   - defaultMaterialTier: string (optional, enum: 'economy' | 'standard' | 'premium')
+//   - companyId: string (optional, 1..128 chars, immutable for non-admins on update)
+//   - licenseNumber: string (optional, 0..80 chars)
+//   - deactivatedAt: timestamp | ISO date string (optional)
+//   - deactivationReason: string (optional, 0..300 chars)
+//   - notifications: map (optional, boolean keys only)
+//   - createdAt: timestamp | ISO date string (required, immutable)
+//   - updatedAt: timestamp | ISO date string (optional)
+//   NOTE: Passwords are NEVER stored in Firestore (managed by Firebase Auth).
+//   PII PROTECTION: Readable only by document owner or platform admin.
+//
+// Collection: companies
+// Document ID: {companyId}
+// Fields:
+//   - ownerId: string (required, Firebase Auth UID of linked company owner, immutable for non-admins)
+//   - name: string (required, 1..120 chars)
+//   - tagline: string (optional, 0..200 chars)
+//   - description: string (optional, 0..2000 chars)
+//   - city: string (required, 1..100 chars)
+//   - district: string (optional, 0..80 chars)
+//   - serviceDistricts: list<string> (optional, <= 25 items)
+//   - serviceCities: list<string> (optional, <= 50 items)
+//   - serviceIds: list<string> (required, 1..30 items)
+//   - verified: bool (required, false on company create, admin-only on update)
+//   - featured: bool (required, false on company create, admin-only on update)
+//   - licenseNumber: string (optional, 0..80 chars)
+//   - insured: bool (optional)
+//   - yearsExperience: number (optional, 0..150)
+//   - responseTimeMins: number (optional, 0..10080)
+//   - rating: number (optional, 0..5)
+//   - reviewCount: number (optional, 0..1000000)
+//   - completedProjects: number (optional, 0..1000000)
+//   - whatsappPhone: string (optional, 0..30 chars)
+//   - coverColor: string (optional, 0..100 chars)
+//   - logoUrl: string (optional, valid http/https URL, <= 2048 chars)
+//   - portfolio: list<map> (optional, <= 30 items)
+//   - createdAt: timestamp | ISO date string (optional, immutable)
+//   - updatedAt: timestamp | ISO date string (optional)
+//
+// Collection: products
+// Document ID: {productId}
+// Fields:
+//   - serviceId: string (required, 1..80 chars)
+//   - companyId: string (optional, 1..128 chars, immutable for non-admins)
+//   - createdBy: string (required, Firebase Auth UID, immutable for non-admins)
+//   - name: string (required, 1..150 chars)
+//   - brand: string (required, 1..100 chars)
+//   - tier: string (required, enum: 'economy' | 'standard' | 'premium')
+//   - unit: string (required, 1..40 chars)
+//   - unitPrice: number (required, > 0 && <= 10000000)
+//   - coveragePerUnit: number (optional, > 0 && <= 1000000)
+//   - coverageUnit: string (optional, 1..40 chars)
+//   - warrantyYears: number (optional, 0..100)
+//   - supplierName: string (optional, 1..120 chars)
+//   - inStock: bool (required)
+//   - sponsored: bool (optional, false on company create, admin-only on update)
+//   - specs: list<string> (optional, <= 20 items)
+//   - recommendedFor: string (optional, 0..500 chars)
+//   - imageUrl: string (optional, valid http/https URL, <= 2048 chars)
+//   - createdAt: timestamp | ISO date string (optional, immutable)
+//   - updatedAt: timestamp | ISO date string (optional)
+//
+// Collection: posts
+// Document ID: {postId}
+// Fields:
+//   - authorId: string (required, Firebase Auth UID, immutable)
+//   - kind: string (required, enum: 'company_showcase' | 'homeowner_request')
+//   - authorName: string (required, 1..100 chars)
+//   - authorSubtitle: string (optional, 0..150 chars)
+//   - authorAvatarInitials: string (optional, 1..4 chars)
+//   - authorGradient: string (optional, 0..100 chars)
+//   - authorLogoUrl: string (optional, valid http/https URL, <= 2048 chars)
+//   - verified: bool (optional, false on non-admin create, admin-only on update)
+//   - companyId: string (optional, 1..128 chars)
+//   - serviceId: string (required, 1..80 chars)
+//   - location: string (required, 1..120 chars)
+//   - headline: string (required, 1..200 chars)
+//   - caption: string (required, 1..3000 chars)
+//   - visualGradient: string (optional, 0..100 chars)
+//   - imageUrl: string (optional, valid http/https URL, <= 2048 chars)
+//   - beforeLabel: string (optional, 0..120 chars)
+//   - afterLabel: string (optional, 0..120 chars)
+//   - budgetLabel: string (optional, 0..80 chars)
+//   - durationLabel: string (optional, 0..80 chars)
+//   - taggedProductIds: list<string> (optional, <= 20 items)
+//   - likes: number (optional, 0..10000000, must be 0 on create)
+//   - comments: list<map> (optional, <= 100 items, empty on create)
+//   - createdAt: timestamp | ISO date string (required, immutable)
+//   - updatedAt: timestamp | ISO date string (optional)
+//
+// Subcollection: posts/{postId}/comments
+// Document ID: {commentId}
+// Fields:
+//   - authorId: string (required, Firebase Auth UID, immutable)
+//   - authorName: string (required, 1..100 chars)
+//   - authorRole: string (required, enum: 'homeowner' | 'company' | 'admin', immutable)
+//   - text: string (required, 1..1000 chars)
+//   - createdAt: timestamp | ISO date string (required, immutable)
+//   - updatedAt: timestamp | ISO date string (optional)
+//
+// Collection: conversations
+// Document ID: {conversationId}
+// Fields:
+//   - homeownerId: string (required, Firebase Auth UID, immutable for non-admins)
+//   - companyOwnerId: string (required, Firebase Auth UID, immutable for non-admins)
+//   - homeownerName: string (required, 1..100 chars)
+//   - companyId: string (required, 1..128 chars, immutable for non-admins)
+//   - serviceId: string (required, 1..80 chars)
+//   - projectTitle: string (required, 1..200 chars)
+//   - stage: string (required, enum: 'new' | 'site_visit' | 'quoted' | 'won' | 'completed')
+//   - budgetEstimate: number (optional, 0..100000000)
+//   - areaSqFt: number (optional, 0..10000000)
+//   - location: string (optional, 0..150 chars)
+//   - unreadCount: number (optional, 0..100000)
+//   - createdAt: timestamp | ISO date string (required, immutable)
+//   - updatedAt: timestamp | ISO date string (required)
+//
+// Subcollection: conversations/{conversationId}/messages
+// Document ID: {messageId}
+// Fields:
+//   - senderId: string (required, Firebase Auth UID, immutable)
+//   - senderRole: string (required, enum: 'homeowner' | 'company' | 'system')
+//   - senderName: string (required, 1..100 chars)
+//   - type: string (required, enum: 'text' | 'brief' | 'product_kit' | 'quote' | 'site_visit' | 'attachment' | 'voice_note' | 'location')
+//   - body: string (required, 1..4000 chars)
+//   - productIds: list<string> (optional, <= 20 items)
+//   - quoteId: string (optional, 1..128 chars)
+//   - siteVisit: map (optional)
+//   - attachmentName: string (optional, 1..255 chars)
+//   - voiceDurationSec: number (optional, 0..600)
+//   - locationCoords: map (optional)
+//   - briefSummary: map (optional)
+//   - timestamp: timestamp | ISO date string (required)
+//   NOTE: Messages are immutable after creation (no client update; admin-only delete).
+//
+// Collection: quotes
+// Document ID: {quoteId}
+// Fields:
+//   - conversationId: string (required, 1..128 chars, immutable)
+//   - homeownerId: string (required, Firebase Auth UID, immutable)
+//   - companyOwnerId: string (required, Firebase Auth UID, immutable)
+//   - companyId: string (required, 1..128 chars, immutable)
+//   - companyName: string (required, 1..120 chars)
+//   - serviceId: string (required, 1..80 chars)
+//   - serviceName: string (required, 1..120 chars)
+//   - title: string (required, 1..200 chars)
+//   - laborCost: number (required, >= 0 && <= 100000000)
+//   - materials: list<map> (required, <= 100 items)
+//   - totalCost: number (required, > 0 && <= 200000000)
+//   - estimatedDays: number (required, > 0 && <= 3650)
+//   - validUntil: timestamp | ISO date string (required)
+//   - status: string (required, enum: 'pending' | 'accepted' | 'declined'; must be 'pending' on create)
+//   - createdAt: timestamp | ISO date string (required, immutable)
+//   - updatedAt: timestamp | ISO date string (optional)
+//
+// Collection: reviews
+// Document ID: {reviewId}
+// Fields:
+//   - companyId: string (required, 1..128 chars, immutable)
+//   - authorId: string (required, Firebase Auth UID, immutable)
+//   - authorName: string (required, 1..100 chars)
+//   - serviceName: string (required, 1..120 chars)
+//   - quality: number (required, 1..5)
+//   - timeliness: number (required, 1..5)
+//   - communication: number (required, 1..5)
+//   - pricing: number (required, 1..5)
+//   - comment: string (required, 1..2000 chars)
+//   - date: timestamp | ISO date string (required)
+//   - verifiedProject: bool (required, false on homeowner create)
+//   - createdAt: timestamp | ISO date string (required, immutable)
+//
+// Collection: reminders
+// Document ID: {reminderId}
+// Fields:
+//   - userId: string (required, Firebase Auth UID, immutable)
+//   - title: string (required, 1..200 chars)
+//   - season: string (required, 1..80 chars)
+//   - serviceId: string (required, 1..80 chars)
+//   - urgency: string (required, enum: 'high' | 'medium' | 'low')
+//   - tip: string (required, 1..1000 chars)
+//   - completed: bool (required)
+//   - createdAt: timestamp | ISO date string (optional, immutable)
+//   - updatedAt: timestamp | ISO date string (optional)
+//
+// Collection: auditLogs
+// Document ID: {logId}
+// Fields:
+//   - actorId: string (required, Firebase Auth UID of admin)
+//   - actorName: string (required, 1..100 chars)
+//   - action: string (required, 1..200 chars)
+//   - target: string (required, 1..200 chars)
+//   - category: string (required, enum: 'account' | 'post' | 'company' | 'review' | 'product' | 'system')
+//   - timestamp: timestamp | ISO date string (required)
+//   NOTE: Admin-only read and create; strictly immutable (no update/delete).
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Core Auth & Ownership Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isDocOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.uid;
+    }
+
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    function userDocExists() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Trusted authority check: custom claims first, or verified active admin profile
+    // (users cannot self-assign or self-escalate role to 'admin').
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.admin == true ||
+        request.auth.token.role == 'admin' ||
+        (
+          userDocExists() &&
+          currentUserData().role == 'admin' &&
+          currentUserData().status == 'active'
+        )
+      );
+    }
+
+    function isActiveUser() {
+      return userDocExists() && currentUserData().status == 'active';
+    }
+
+    function isHomeowner() {
+      return isActiveUser() && currentUserData().role == 'homeowner';
+    }
+
+    function isCompanyUser() {
+      return isActiveUser() && currentUserData().role == 'company';
+    }
+
+    function ownsCompanyById(companyId) {
+      return isCompanyUser() &&
+        exists(/databases/$(database)/documents/companies/$(companyId)) &&
+        get(/databases/$(database)/documents/companies/$(companyId)).data.ownerId == request.auth.uid;
+    }
+
+    function isConversationParticipant(convData) {
+      return isAuthenticated() && (
+        convData.homeownerId == request.auth.uid ||
+        convData.companyOwnerId == request.auth.uid
+      );
+    }
+
+    function parentConversationExists(conversationId) {
+      return exists(/databases/$(database)/documents/conversations/$(conversationId));
+    }
+
+    function parentConversationData(conversationId) {
+      return get(/databases/$(database)/documents/conversations/$(conversationId)).data;
+    }
+
+    // ===============================================================
+    // Generic Validation Helper Functions
+    // ===============================================================
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) || isValidString(data[field], minLen, maxLen);
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        url.size() <= 2048 &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidOptionalUrl(data, field) {
+      return !(field in data) || isValidUrl(data[field]);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidTimestamp(val) {
+      return val is timestamp ||
+        (val is string &&
+         val.size() >= 10 &&
+         val.size() <= 40 &&
+         val.matches("^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})?)?$"));
+    }
+
+    function isValidOptionalTimestamp(data, field) {
+      return !(field in data) || isValidTimestamp(data[field]);
+    }
+
+    function isValidOptionalBool(data, field) {
+      return !(field in data) || data[field] is bool;
+    }
+
+    function isValidOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) ||
+        (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    function isValidOptionalList(data, field, maxSize) {
+      return !(field in data) || isValidList(data[field], maxSize);
+    }
+
+    function isValidMap(mapData, allowedKeys) {
+      return mapData is map && mapData.keys().hasOnly(allowedKeys);
+    }
+
+    function isValidNotificationPrefs(prefs) {
+      return isValidMap(prefs, [
+          'quoteAlerts',
+          'directMessages',
+          'siteVisitReminders',
+          'whatsappHandoff',
+          'materialPriceDrops'
+        ]) &&
+        isValidOptionalBool(prefs, 'quoteAlerts') &&
+        isValidOptionalBool(prefs, 'directMessages') &&
+        isValidOptionalBool(prefs, 'siteVisitReminders') &&
+        isValidOptionalBool(prefs, 'whatsappHandoff') &&
+        isValidOptionalBool(prefs, 'materialPriceDrops');
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update rules)
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields([
+          'role', 'status', 'name', 'email', 'phone', 'city', 'bio',
+          'initials', 'avatarGradient', 'verified', 'twoFactorEnabled',
+          'defaultMaterialTier', 'companyId', 'licenseNumber',
+          'deactivatedAt', 'deactivationReason', 'notifications',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['role', 'status', 'name', 'email', 'verified', 'createdAt']) &&
+        data.role in ['homeowner', 'company', 'admin'] &&
+        data.status in ['active', 'pending', 'suspended', 'deactivated'] &&
+        isValidString(data.name, 1, 100) &&
+        isValidEmail(data.email) &&
+        isValidOptionalString(data, 'phone', 0, 30) &&
+        isValidOptionalString(data, 'city', 0, 100) &&
+        isValidOptionalString(data, 'bio', 0, 500) &&
+        isValidOptionalString(data, 'initials', 1, 4) &&
+        isValidOptionalString(data, 'avatarGradient', 1, 100) &&
+        data.verified is bool &&
+        isValidOptionalBool(data, 'twoFactorEnabled') &&
+        (!('defaultMaterialTier' in data) || data.defaultMaterialTier in ['economy', 'standard', 'premium']) &&
+        isValidOptionalString(data, 'companyId', 1, 128) &&
+        isValidOptionalString(data, 'licenseNumber', 0, 80) &&
+        isValidOptionalTimestamp(data, 'deactivatedAt') &&
+        isValidOptionalString(data, 'deactivationReason', 0, 300) &&
+        (!('notifications' in data) || isValidNotificationPrefs(data.notifications)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidCompany(data) {
+      return hasOnlyAllowedFields([
+          'ownerId', 'name', 'tagline', 'description', 'city', 'district',
+          'serviceDistricts', 'serviceCities', 'serviceIds', 'verified',
+          'featured', 'licenseNumber', 'insured', 'yearsExperience',
+          'responseTimeMins', 'rating', 'reviewCount', 'completedProjects',
+          'whatsappPhone', 'coverColor', 'logoUrl', 'portfolio',
+          'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['ownerId', 'name', 'city', 'serviceIds', 'verified', 'featured']) &&
+        isValidString(data.ownerId, 1, 128) &&
+        isValidString(data.name, 1, 120) &&
+        isValidOptionalString(data, 'tagline', 0, 200) &&
+        isValidOptionalString(data, 'description', 0, 2000) &&
+        isValidString(data.city, 1, 100) &&
+        isValidOptionalString(data, 'district', 0, 80) &&
+        isValidOptionalList(data, 'serviceDistricts', 25) &&
+        isValidOptionalList(data, 'serviceCities', 50) &&
+        isValidList(data.serviceIds, 30) && data.serviceIds.size() >= 1 &&
+        data.verified is bool &&
+        data.featured is bool &&
+        isValidOptionalString(data, 'licenseNumber', 0, 80) &&
+        isValidOptionalBool(data, 'insured') &&
+        isValidOptionalNumber(data, 'yearsExperience', 0, 150) &&
+        isValidOptionalNumber(data, 'responseTimeMins', 0, 10080) &&
+        isValidOptionalNumber(data, 'rating', 0, 5) &&
+        isValidOptionalNumber(data, 'reviewCount', 0, 1000000) &&
+        isValidOptionalNumber(data, 'completedProjects', 0, 1000000) &&
+        isValidOptionalString(data, 'whatsappPhone', 0, 30) &&
+        isValidOptionalString(data, 'coverColor', 0, 100) &&
+        isValidOptionalUrl(data, 'logoUrl') &&
+        isValidOptionalList(data, 'portfolio', 30) &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidProduct(data) {
+      return hasOnlyAllowedFields([
+          'serviceId', 'companyId', 'createdBy', 'name', 'brand', 'tier',
+          'unit', 'unitPrice', 'coveragePerUnit', 'coverageUnit',
+          'warrantyYears', 'supplierName', 'inStock', 'sponsored',
+          'specs', 'recommendedFor', 'imageUrl', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['serviceId', 'createdBy', 'name', 'brand', 'tier', 'unit', 'unitPrice', 'inStock']) &&
+        isValidString(data.serviceId, 1, 80) &&
+        isValidOptionalString(data, 'companyId', 1, 128) &&
+        isValidString(data.createdBy, 1, 128) &&
+        isValidString(data.name, 1, 150) &&
+        isValidString(data.brand, 1, 100) &&
+        data.tier in ['economy', 'standard', 'premium'] &&
+        isValidString(data.unit, 1, 40) &&
+        data.unitPrice is number && data.unitPrice > 0 && data.unitPrice <= 10000000 &&
+        isValidOptionalNumber(data, 'coveragePerUnit', 0.01, 1000000) &&
+        isValidOptionalString(data, 'coverageUnit', 1, 40) &&
+        isValidOptionalNumber(data, 'warrantyYears', 0, 100) &&
+        isValidOptionalString(data, 'supplierName', 1, 120) &&
+        data.inStock is bool &&
+        isValidOptionalBool(data, 'sponsored') &&
+        isValidOptionalList(data, 'specs', 20) &&
+        isValidOptionalString(data, 'recommendedFor', 0, 500) &&
+        isValidOptionalUrl(data, 'imageUrl') &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidPost(data) {
+      return hasOnlyAllowedFields([
+          'authorId', 'kind', 'authorName', 'authorSubtitle',
+          'authorAvatarInitials', 'authorGradient', 'authorLogoUrl',
+          'verified', 'companyId', 'serviceId', 'location',
+          'headline', 'caption', 'visualGradient', 'imageUrl',
+          'beforeLabel', 'afterLabel', 'budgetLabel', 'durationLabel',
+          'taggedProductIds', 'likes', 'comments', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['authorId', 'kind', 'authorName', 'serviceId', 'location', 'headline', 'caption', 'createdAt']) &&
+        isValidString(data.authorId, 1, 128) &&
+        data.kind in ['company_showcase', 'homeowner_request'] &&
+        isValidString(data.authorName, 1, 100) &&
+        isValidOptionalString(data, 'authorSubtitle', 0, 150) &&
+        isValidOptionalString(data, 'authorAvatarInitials', 1, 4) &&
+        isValidOptionalString(data, 'authorGradient', 0, 100) &&
+        isValidOptionalUrl(data, 'authorLogoUrl') &&
+        isValidOptionalBool(data, 'verified') &&
+        isValidOptionalString(data, 'companyId', 1, 128) &&
+        isValidString(data.serviceId, 1, 80) &&
+        isValidString(data.location, 1, 120) &&
+        isValidString(data.headline, 1, 200) &&
+        isValidString(data.caption, 1, 3000) &&
+        isValidOptionalString(data, 'visualGradient', 0, 100) &&
+        isValidOptionalUrl(data, 'imageUrl') &&
+        isValidOptionalString(data, 'beforeLabel', 0, 120) &&
+        isValidOptionalString(data, 'afterLabel', 0, 120) &&
+        isValidOptionalString(data, 'budgetLabel', 0, 80) &&
+        isValidOptionalString(data, 'durationLabel', 0, 80) &&
+        isValidOptionalList(data, 'taggedProductIds', 20) &&
+        isValidOptionalNumber(data, 'likes', 0, 10000000) &&
+        isValidOptionalList(data, 'comments', 100) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidComment(data) {
+      return hasOnlyAllowedFields([
+          'authorId', 'authorName', 'authorRole', 'text', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['authorId', 'authorName', 'authorRole', 'text', 'createdAt']) &&
+        isValidString(data.authorId, 1, 128) &&
+        isValidString(data.authorName, 1, 100) &&
+        data.authorRole in ['homeowner', 'company', 'admin'] &&
+        isValidString(data.text, 1, 1000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidConversation(data) {
+      return hasOnlyAllowedFields([
+          'homeownerId', 'companyOwnerId', 'homeownerName', 'companyId',
+          'serviceId', 'projectTitle', 'stage', 'budgetEstimate',
+          'areaSqFt', 'location', 'unreadCount', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'homeownerId', 'companyOwnerId', 'homeownerName', 'companyId',
+          'serviceId', 'projectTitle', 'stage', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidString(data.homeownerId, 1, 128) &&
+        isValidString(data.companyOwnerId, 1, 128) &&
+        isValidString(data.homeownerName, 1, 100) &&
+        isValidString(data.companyId, 1, 128) &&
+        isValidString(data.serviceId, 1, 80) &&
+        isValidString(data.projectTitle, 1, 200) &&
+        data.stage in ['new', 'site_visit', 'quoted', 'won', 'completed'] &&
+        isValidOptionalNumber(data, 'budgetEstimate', 0, 100000000) &&
+        isValidOptionalNumber(data, 'areaSqFt', 0, 10000000) &&
+        isValidOptionalString(data, 'location', 0, 150) &&
+        isValidOptionalNumber(data, 'unreadCount', 0, 100000) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data) {
+      return hasOnlyAllowedFields([
+          'senderId', 'senderRole', 'senderName', 'type', 'body',
+          'productIds', 'quoteId', 'siteVisit', 'attachmentName',
+          'voiceDurationSec', 'locationCoords', 'briefSummary', 'timestamp'
+        ]) &&
+        hasRequiredFields(['senderId', 'senderRole', 'senderName', 'type', 'body', 'timestamp']) &&
+        isValidString(data.senderId, 1, 128) &&
+        data.senderRole in ['homeowner', 'company', 'system'] &&
+        isValidString(data.senderName, 1, 100) &&
+        data.type in ['text', 'brief', 'product_kit', 'quote', 'site_visit', 'attachment', 'voice_note', 'location'] &&
+        isValidString(data.body, 1, 4000) &&
+        isValidOptionalList(data, 'productIds', 20) &&
+        isValidOptionalString(data, 'quoteId', 1, 128) &&
+        (!('siteVisit' in data) || (
+          isValidMap(data.siteVisit, ['date', 'timeSlot', 'address']) &&
+          isValidString(data.siteVisit.date, 1, 40) &&
+          isValidString(data.siteVisit.timeSlot, 1, 60) &&
+          isValidString(data.siteVisit.address, 1, 300)
+        )) &&
+        isValidOptionalString(data, 'attachmentName', 1, 255) &&
+        isValidOptionalNumber(data, 'voiceDurationSec', 0, 600) &&
+        (!('locationCoords' in data) || (
+          isValidMap(data.locationCoords, ['label', 'lat', 'lng']) &&
+          isValidString(data.locationCoords.label, 1, 200) &&
+          data.locationCoords.lat is number && data.locationCoords.lat >= -90 && data.locationCoords.lat <= 90 &&
+          data.locationCoords.lng is number && data.locationCoords.lng >= -180 && data.locationCoords.lng <= 180
+        )) &&
+        (!('briefSummary' in data) || (
+          isValidMap(data.briefSummary, ['serviceName', 'areaSqFt', 'budgetTier', 'timeline', 'location']) &&
+          isValidString(data.briefSummary.serviceName, 1, 120) &&
+          data.briefSummary.areaSqFt is number && data.briefSummary.areaSqFt >= 0 && data.briefSummary.areaSqFt <= 10000000 &&
+          data.briefSummary.budgetTier in ['economy', 'standard', 'premium'] &&
+          isValidString(data.briefSummary.timeline, 1, 100) &&
+          isValidString(data.briefSummary.location, 1, 150)
+        )) &&
+        isValidTimestamp(data.timestamp);
+    }
+
+    function isValidQuote(data) {
+      return hasOnlyAllowedFields([
+          'conversationId', 'homeownerId', 'companyOwnerId', 'companyId',
+          'companyName', 'serviceId', 'serviceName', 'title', 'laborCost',
+          'materials', 'totalCost', 'estimatedDays', 'validUntil',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields([
+          'conversationId', 'homeownerId', 'companyOwnerId', 'companyId',
+          'companyName', 'serviceId', 'serviceName', 'title', 'laborCost',
+          'materials', 'totalCost', 'estimatedDays', 'validUntil',
+          'status', 'createdAt'
+        ]) &&
+        isValidString(data.conversationId, 1, 128) &&
+        isValidString(data.homeownerId, 1, 128) &&
+        isValidString(data.companyOwnerId, 1, 128) &&
+        isValidString(data.companyId, 1, 128) &&
+        isValidString(data.companyName, 1, 120) &&
+        isValidString(data.serviceId, 1, 80) &&
+        isValidString(data.serviceName, 1, 120) &&
+        isValidString(data.title, 1, 200) &&
+        data.laborCost is number && data.laborCost >= 0 && data.laborCost <= 100000000 &&
+        isValidList(data.materials, 100) &&
+        data.totalCost is number && data.totalCost > 0 && data.totalCost <= 200000000 &&
+        data.estimatedDays is number && data.estimatedDays > 0 && data.estimatedDays <= 3650 &&
+        isValidTimestamp(data.validUntil) &&
+        data.status in ['pending', 'accepted', 'declined'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidReview(data) {
+      return hasOnlyAllowedFields([
+          'companyId', 'authorId', 'authorName', 'serviceName',
+          'quality', 'timeliness', 'communication', 'pricing',
+          'comment', 'date', 'verifiedProject', 'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'companyId', 'authorId', 'authorName', 'serviceName',
+          'quality', 'timeliness', 'communication', 'pricing',
+          'comment', 'date', 'verifiedProject', 'createdAt'
+        ]) &&
+        isValidString(data.companyId, 1, 128) &&
+        isValidString(data.authorId, 1, 128) &&
+        isValidString(data.authorName, 1, 100) &&
+        isValidString(data.serviceName, 1, 120) &&
+        data.quality is number && data.quality >= 1 && data.quality <= 5 &&
+        data.timeliness is number && data.timeliness >= 1 && data.timeliness <= 5 &&
+        data.communication is number && data.communication >= 1 && data.communication <= 5 &&
+        data.pricing is number && data.pricing >= 1 && data.pricing <= 5 &&
+        isValidString(data.comment, 1, 2000) &&
+        isValidTimestamp(data.date) &&
+        data.verifiedProject is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidReminder(data) {
+      return hasOnlyAllowedFields([
+          'userId', 'title', 'season', 'serviceId', 'urgency',
+          'tip', 'completed', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['userId', 'title', 'season', 'serviceId', 'urgency', 'tip', 'completed']) &&
+        isValidString(data.userId, 1, 128) &&
+        isValidString(data.title, 1, 200) &&
+        isValidString(data.season, 1, 80) &&
+        isValidString(data.serviceId, 1, 80) &&
+        data.urgency in ['high', 'medium', 'low'] &&
+        isValidString(data.tip, 1, 1000) &&
+        data.completed is bool &&
+        isValidOptionalTimestamp(data, 'createdAt') &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidAuditLog(data) {
+      return hasOnlyAllowedFields([
+          'actorId', 'actorName', 'action', 'target', 'category', 'timestamp'
+        ]) &&
+        hasRequiredFields(['actorId', 'actorName', 'action', 'target', 'category', 'timestamp']) &&
+        isValidString(data.actorId, 1, 128) &&
+        isValidString(data.actorName, 1, 100) &&
+        isValidString(data.action, 1, 200) &&
+        isValidString(data.target, 1, 200) &&
+        data.category in ['account', 'post', 'company', 'review', 'product', 'system'] &&
+        isValidTimestamp(data.timestamp);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // 1. Users (Strict PII Protection — owner or admin only)
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+
+      // Self-registration cannot set role == 'admin' or verified == true,
+      // and cannot hijack an existing company owned by another user.
+      allow create: if isValidUser(request.resource.data) && (
+        (
+          isOwner(userId) &&
+          request.resource.data.role in ['homeowner', 'company'] &&
+          request.resource.data.status in ['active', 'pending'] &&
+          request.resource.data.verified == false &&
+          (
+            !('companyId' in request.resource.data) ||
+            !exists(/databases/$(database)/documents/companies/$(request.resource.data.companyId)) ||
+            get(/databases/$(database)/documents/companies/$(request.resource.data.companyId)).data.ownerId == request.auth.uid
+          )
+        ) ||
+        isAdmin()
+      );
+
+      // Self-update cannot escalate role/verified or change companyId/createdAt;
+      // can update safe profile fields or self-deactivate from active/pending.
+      allow update: if isValidUser(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']) && (
+        (
+          isOwner(userId) &&
+          areImmutableFieldsUnchanged(['role', 'verified', 'companyId', 'createdAt']) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'name', 'email', 'phone', 'city', 'bio', 'initials',
+            'avatarGradient', 'twoFactorEnabled', 'defaultMaterialTier',
+            'licenseNumber', 'notifications', 'status', 'deactivatedAt',
+            'deactivationReason', 'updatedAt'
+          ]) &&
+          (
+            request.resource.data.status == resource.data.status ||
+            (
+              resource.data.status in ['active', 'pending'] &&
+              request.resource.data.status == 'deactivated'
+            )
+          )
+        ) ||
+        isAdmin()
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // 2. Companies (Authenticated browse; owner updates non-verification fields; admin manages verified/featured/delete)
+    match /companies/{companyId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isValidCompany(request.resource.data) && (
+        (
+          isCompanyUser() &&
+          request.resource.data.ownerId == request.auth.uid &&
+          request.resource.data.verified == false &&
+          request.resource.data.featured == false
+        ) ||
+        isAdmin()
+      );
+
+      allow update: if isValidCompany(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']) && (
+        (
+          isCompanyUser() &&
+          resource.data.ownerId == request.auth.uid &&
+          areImmutableFieldsUnchanged(['verified', 'featured', 'ownerId', 'createdAt'])
+        ) ||
+        isAdmin()
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // 3. Products (Authenticated read; pro companies & admins create; admin-only sponsored toggle & delete)
+    match /products/{productId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isValidProduct(request.resource.data) && (
+        (
+          isCompanyUser() &&
+          request.resource.data.createdBy == request.auth.uid &&
+          (!('sponsored' in request.resource.data) || request.resource.data.sponsored == false) &&
+          (!('companyId' in request.resource.data) || ownsCompanyById(request.resource.data.companyId))
+        ) ||
+        isAdmin()
+      );
+
+      allow update: if isValidProduct(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']) && (
+        (
+          isCompanyUser() &&
+          resource.data.createdBy == request.auth.uid &&
+          areImmutableFieldsUnchanged(['sponsored', 'createdBy', 'companyId', 'createdAt'])
+        ) ||
+        isAdmin()
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // 4. Posts & Comments Subcollection
+    match /posts/{postId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isValidPost(request.resource.data) && (
+        (
+          isActiveUser() &&
+          request.resource.data.authorId == request.auth.uid &&
+          (!('verified' in request.resource.data) || request.resource.data.verified == false) &&
+          (!('likes' in request.resource.data) || request.resource.data.likes == 0) &&
+          (!('comments' in request.resource.data) || request.resource.data.comments.size() == 0)
+        ) ||
+        isAdmin()
+      );
+
+      allow update: if isValidPost(request.resource.data) &&
+        areImmutableFieldsUnchanged(['authorId', 'createdAt']) && (
+        (
+          isActiveUser() &&
+          resource.data.authorId == request.auth.uid &&
+          areImmutableFieldsUnchanged(['authorId', 'createdAt', 'verified'])
+        ) ||
+        isAdmin()
+      );
+
+      allow delete: if (isActiveUser() && resource.data.authorId == request.auth.uid) || isAdmin();
+
+      match /comments/{commentId} {
+        allow read: if isAuthenticated() &&
+          exists(/databases/$(database)/documents/posts/$(postId));
+
+        allow create: if isActiveUser() &&
+          exists(/databases/$(database)/documents/posts/$(postId)) &&
+          isValidComment(request.resource.data) &&
+          request.resource.data.authorId == request.auth.uid &&
+          (
+            request.resource.data.authorRole == currentUserData().role ||
+            isAdmin()
+          );
+
+        allow update: if exists(/databases/$(database)/documents/posts/$(postId)) &&
+          isValidComment(request.resource.data) &&
+          areImmutableFieldsUnchanged(['authorId', 'authorRole', 'createdAt']) && (
+          (isActiveUser() && resource.data.authorId == request.auth.uid) ||
+          isAdmin()
+        );
+
+        allow delete: if exists(/databases/$(database)/documents/posts/$(postId)) && (
+          (isActiveUser() && resource.data.authorId == request.auth.uid) ||
+          isAdmin()
+        );
+      }
+    }
+
+    // 5. Conversations & Messages Subcollection (Participants or Admin only)
+    match /conversations/{conversationId} {
+      allow read: if isConversationParticipant(resource.data) || isAdmin();
+
+      allow create: if isValidConversation(request.resource.data) && (
+        (
+          isActiveUser() &&
+          isConversationParticipant(request.resource.data) &&
+          request.resource.data.homeownerId != request.resource.data.companyOwnerId
+        ) ||
+        isAdmin()
+      );
+
+      allow update: if isValidConversation(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']) && (
+        (
+          isActiveUser() &&
+          isConversationParticipant(resource.data) &&
+          areImmutableFieldsUnchanged(['homeownerId', 'companyOwnerId', 'companyId', 'createdAt'])
+        ) ||
+        isAdmin()
+      );
+
+      allow delete: if isAdmin();
+
+      match /messages/{messageId} {
+        allow read: if parentConversationExists(conversationId) &&
+          (isConversationParticipant(parentConversationData(conversationId)) || isAdmin());
+
+        allow create: if parentConversationExists(conversationId) &&
+          isValidMessage(request.resource.data) &&
+          request.resource.data.senderId == request.auth.uid && (
+          (
+            isActiveUser() &&
+            isConversationParticipant(parentConversationData(conversationId)) &&
+            (
+              (
+                request.resource.data.senderRole == 'homeowner' &&
+                parentConversationData(conversationId).homeownerId == request.auth.uid
+              ) ||
+              (
+                request.resource.data.senderRole == 'company' &&
+                parentConversationData(conversationId).companyOwnerId == request.auth.uid
+              )
+            )
+          ) ||
+          isAdmin()
+        );
+
+        // Chat messages are immutable records to protect quote/agreement integrity.
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // 6. Quotes (Participants/admin read; company/admin create; homeowner/admin status update)
+    match /quotes/{quoteId} {
+      allow read: if (
+        isAuthenticated() && (
+          resource.data.homeownerId == request.auth.uid ||
+          resource.data.companyOwnerId == request.auth.uid
+        )
+      ) || isAdmin();
+
+      allow create: if isValidQuote(request.resource.data) &&
+        request.resource.data.status == 'pending' && (
+        (
+          isCompanyUser() &&
+          request.resource.data.companyOwnerId == request.auth.uid &&
+          request.resource.data.homeownerId != request.auth.uid &&
+          ownsCompanyById(request.resource.data.companyId) &&
+          parentConversationExists(request.resource.data.conversationId) &&
+          parentConversationData(request.resource.data.conversationId).homeownerId == request.resource.data.homeownerId &&
+          parentConversationData(request.resource.data.conversationId).companyOwnerId == request.auth.uid
+        ) ||
+        isAdmin()
+      );
+
+      allow update: if isValidQuote(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']) && (
+        (
+          isActiveUser() &&
+          resource.data.homeownerId == request.auth.uid &&
+          resource.data.status == 'pending' &&
+          request.resource.data.status in ['accepted', 'declined'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        ) ||
+        isAdmin()
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // 7. Reviews (Authenticated read; active homeowners create; admin-only delete/moderation)
+    match /reviews/{reviewId} {
+      allow read: if isAuthenticated();
+
+      allow create: if isValidReview(request.resource.data) && (
+        (
+          isHomeowner() &&
+          request.resource.data.authorId == request.auth.uid &&
+          request.resource.data.verifiedProject == false
+        ) ||
+        isAdmin()
+      );
+
+      allow update: if isAdmin() &&
+        isValidReview(request.resource.data) &&
+        areImmutableFieldsUnchanged(['authorId', 'companyId', 'createdAt']);
+
+      allow delete: if isAdmin();
+    }
+
+    // 8. Maintenance Reminders (Strict owner-only read/write/delete)
+    match /reminders/{reminderId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+
+      allow create: if isAuthenticated() &&
+        isValidReminder(request.resource.data) &&
+        request.resource.data.userId == request.auth.uid;
+
+      allow update: if isAuthenticated() &&
+        resource.data.userId == request.auth.uid &&
+        isValidReminder(request.resource.data) &&
+        areImmutableFieldsUnchanged(['userId', 'createdAt']);
+
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    // 9. Audit Logs (Admin-only read & create; strictly immutable)
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidAuditLog(request.resource.data) &&
+        request.resource.data.actorId == request.auth.uid;
+
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // ===============================================================
+    // Default Deny Fallback
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

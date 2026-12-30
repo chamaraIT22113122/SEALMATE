@@ -1,0 +1,22 @@
+{
+  "name": "SealMate — Connect • Hire • Build Better",
+  "short_name": "SealMate",
+  "description": "Connect with CIDA-verified waterproofing contractors, calculate exact membrane quantities, compare itemized LKR quotes, and chat in real time.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f766e",
+  "categories": ["business", "lifestyle", "utilities"],
+  "icons": [
+    {
+      "src": "/images/logos/sealmate-logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
