@@ -95,34 +95,34 @@ export function AuthGateView({
   return (
     <div className="min-h-screen flex flex-col bg-[#f0f2f5]">
       {/* Main Two-Column Facebook-Style Area */}
-      <main className="flex-1 flex items-center justify-center px-4 py-10 sm:py-16">
-        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center animate-page-in">
-          {/* Left Column: Brand + Recent Logins */}
-          <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-4 justify-center lg:justify-start">
+      <main className="flex-1 flex items-center justify-center px-4 py-5 sm:py-10 lg:py-16">
+        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-12 items-center animate-page-in">
+          {/* Left Column: Brand + Desktop Trust Highlights */}
+          <div className="lg:col-span-7 space-y-3 lg:space-y-6 text-center lg:text-left">
+            <div className="inline-flex items-center gap-3 sm:gap-4 justify-center lg:justify-start">
               <BrandLogo
                 size="xl"
                 animated
-                className="shadow-lg shadow-slate-900/10 ring-2 ring-amber-400/50"
+                className="h-12 w-12 sm:h-16 sm:w-16 lg:h-20 lg:w-20 shadow-lg shadow-slate-900/10 ring-2 ring-amber-400/50"
               />
-              <div>
-                <span className="text-4xl sm:text-5xl font-black tracking-tight text-[#0c2d5c] block leading-none">
+              <div className="text-left">
+                <span className="text-2xl sm:text-4xl lg:text-5xl font-black tracking-tight text-[#0c2d5c] block leading-none">
                   SEAL<span className="text-amber-500">MATE</span>
                 </span>
-                <span className="text-[11px] sm:text-xs font-bold tracking-[0.18em] uppercase text-slate-500 block mt-1.5">
+                <span className="text-[10px] sm:text-xs font-bold tracking-[0.16em] uppercase text-slate-500 block mt-1">
                   Connect • Hire • Build Better
                 </span>
               </div>
             </div>
 
-            <p className="text-lg sm:text-2xl font-medium text-slate-800 leading-snug max-w-xl mx-auto lg:mx-0">
+            <p className="hidden lg:block text-2xl font-medium text-slate-800 leading-snug max-w-xl">
               {isSi
                 ? "ශ්‍රී ලංකාවේ CIDA බලපත්‍රලත් ජල ආරක්ෂණ විශේෂඥයින් සමඟ සම්බන්ධ වී රුපියල් මිල ගණන් සහ ද්‍රව්‍ය සසඳන්න."
                 : "Connect with CIDA-verified waterproofing specialists, compare LKR material costs, and manage project quotes across Sri Lanka."}
             </p>
 
-            {/* Trust & Platform Highlights */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 max-w-xl mx-auto lg:mx-0 text-left">
+            {/* Desktop Trust & Platform Highlights (shown below login card on mobile) */}
+            <div className="hidden lg:grid grid-cols-3 gap-3 pt-2 max-w-xl text-left">
               <div className="rounded-2xl border border-slate-200/80 bg-white/90 p-3.5 shadow-2xs">
                 <ShieldCheck className="h-5 w-5 text-[#0c2d5c] mb-2" />
                 <p className="text-xs font-extrabold text-slate-900">
@@ -262,7 +262,7 @@ export function AuthGateView({
               </form>
             </div>
 
-            <p className="mt-5 text-center text-xs text-slate-600">
+            <p className="mt-4 text-center text-xs text-slate-600">
               <Link
                 href="/register"
                 className="font-bold text-slate-900 hover:underline"
@@ -273,6 +273,28 @@ export function AuthGateView({
                 ? "ශ්‍රී ලංකාවේ දිස්ත්‍රික්ක 25 පුරා ජල ආරක්ෂණ ව්‍යාපෘති ලබා ගැනීමට."
                 : "for your waterproofing business or contractor team."}
             </p>
+
+            {/* Compact Mobile Trust Highlights (below Login Card so Login is zero-scroll) */}
+            <div className="lg:hidden mt-5 grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-xl border border-slate-200/80 bg-white/90 px-2 py-2.5 shadow-2xs">
+                <ShieldCheck className="h-4 w-4 text-[#0c2d5c] mx-auto mb-1" />
+                <p className="text-[11px] font-extrabold text-slate-900 leading-tight">
+                  {isSi ? "CIDA බලපත්‍රලත්" : "CIDA Pros"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200/80 bg-white/90 px-2 py-2.5 shadow-2xs">
+                <MapPin className="h-4 w-4 text-amber-500 mx-auto mb-1" />
+                <p className="text-[11px] font-extrabold text-slate-900 leading-tight">
+                  {isSi ? "දිස්ත්‍රික්ක 25" : "25 Districts"}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200/80 bg-white/90 px-2 py-2.5 shadow-2xs">
+                <Calculator className="h-4 w-4 text-teal-700 mx-auto mb-1" />
+                <p className="text-[11px] font-extrabold text-slate-900 leading-tight">
+                  {isSi ? "LKR මිල" : "LKR Quotes"}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
       </main>
@@ -301,6 +323,17 @@ export function AuthGateView({
               )}
             >
               සිංහල
+            </button>
+            <span>·</span>
+            <button
+              type="button"
+              onClick={() => onChangeLanguage("ta")}
+              className={cn(
+                "cursor-pointer hover:underline",
+                language === "ta" && "font-bold text-slate-800"
+              )}
+            >
+              தமிழ்
             </button>
           </div>
 
