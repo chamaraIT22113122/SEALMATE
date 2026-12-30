@@ -156,17 +156,19 @@ export function ContractorCrmView({
               CIDA Verification
             </button>
           )}
-          <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700">
-            <Database className="h-4 w-4 text-orange-600" />
-            <span>
-              DB Mode:{" "}
-              {isFirebaseConfigured()
-                ? "Firebase Cloud Firestore"
-                : isSupabaseConfigured()
-                  ? "Supabase Live PostgreSQL"
-                  : "Local Demo DB"}
-            </span>
-          </div>
+          {role === "admin" && (
+            <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700">
+              <Database className="h-4 w-4 text-orange-600" />
+              <span>
+                DB Mode:{" "}
+                {isFirebaseConfigured()
+                  ? "Firebase Cloud Firestore"
+                  : isSupabaseConfigured()
+                    ? "Supabase Live PostgreSQL"
+                    : "Local Demo DB"}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 

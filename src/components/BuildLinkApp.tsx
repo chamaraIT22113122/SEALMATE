@@ -2552,25 +2552,27 @@ export function BuildLinkApp() {
             >
               Open Chat
             </button>
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
-                firebaseStatus === "connected" || supabaseLive
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                  : firebaseConfigured
-                    ? "border-amber-200 bg-amber-50 text-amber-800"
-                    : "border-slate-200 bg-slate-50 text-slate-600"
-              )}
-            >
-              <Database className="h-3 w-3" />
-              {firebaseStatus === "connected"
-                ? "Firebase Firestore Live"
-                : supabaseLive
-                  ? "Supabase Connected"
-                  : firebaseConfigured
-                    ? "Firebase Ready (Local Fallback)"
-                    : "Local Demo Mode"}
-            </span>
+            {role === "admin" && (
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold",
+                  firebaseStatus === "connected" || supabaseLive
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : firebaseConfigured
+                      ? "border-amber-200 bg-amber-50 text-amber-800"
+                      : "border-slate-200 bg-slate-50 text-slate-600"
+                )}
+              >
+                <Database className="h-3 w-3" />
+                {firebaseStatus === "connected"
+                  ? "Firebase Firestore Live"
+                  : supabaseLive
+                    ? "Supabase Connected"
+                    : firebaseConfigured
+                      ? "Firebase Ready (Local Fallback)"
+                      : "Local Demo Mode"}
+              </span>
+            )}
           </div>
         </div>
       </footer>
