@@ -31,8 +31,7 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://buildlink.lk";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default:
-      "SealMate — Connect • Hire • Build Better | Verified Waterproofing Specialists & LKR Quotes",
+    default: "SealMate",
     template: "%s | SealMate",
   },
   description:
@@ -48,7 +47,11 @@ export const metadata: Metadata = {
   authors: [{ name: "SealMate" }],
   manifest: "/manifest.json",
   icons: {
-    icon: "/images/logos/sealmate-logo.png",
+    icon: [
+      { url: "/images/logos/sealmate-logo.png", sizes: "192x192", type: "image/png" },
+      { url: "/images/logos/sealmate-logo.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/images/logos/sealmate-logo.png",
     apple: "/images/logos/sealmate-logo.png",
   },
   openGraph: {
@@ -70,7 +73,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0f766e",
+  themeColor: "#0c2d5c",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,

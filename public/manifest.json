@@ -1,22 +1,24 @@
 {
-  "name": "SealMate — Connect • Hire • Build Better",
+  "name": "SealMate",
   "short_name": "SealMate",
-  "description": "Connect with CIDA-verified waterproofing contractors, calculate exact membrane quantities, compare itemized LKR quotes, and chat in real time.",
+  "description": "Connect with CIDA-verified waterproofing specialists in Sri Lanka, chat directly, and calculate waterproofing material costs.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0f766e",
+  "background_color": "#0c2d5c",
+  "theme_color": "#0c2d5c",
   "categories": ["business", "lifestyle", "utilities"],
   "icons": [
     {
       "src": "/images/logos/sealmate-logo.png",
-      "sizes": "512x512",
-      "type": "image/png"
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
     },
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml"
+      "src": "/images/logos/sealmate-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
