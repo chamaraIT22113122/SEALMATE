@@ -74,6 +74,8 @@ interface SocialFeedViewProps {
   onOpenAssistant: () => void;
   onOpenStory?: (companyIndex: number) => void;
   onNotify?: (message: string, tone?: "success" | "info" | "warning") => void;
+  highlightedPostId?: string | null;
+  onClearHighlight?: () => void;
 }
 
 export function SocialFeedView({
@@ -100,6 +102,8 @@ export function SocialFeedView({
   onOpenAssistant,
   onOpenStory,
   onNotify,
+  highlightedPostId,
+  onClearHighlight,
 }: SocialFeedViewProps) {
   const t = UI_COPY[language];
   const [selectedServiceId, setSelectedServiceId] = useState<string>("all");
@@ -169,8 +173,14 @@ export function SocialFeedView({
         }
         return true;
       })
-      .sort((a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)));
-  }, [posts, selectedServiceId, feedFilter, activeHashtag, searchQuery]);
+      .sort((a, b) => {
+        if (highlightedPostId) {
+          if (a.id === highlightedPostId && b.id !== highlightedPostId) return -1;
+          if (b.id === highlightedPostId && a.id !== highlightedPostId) return 1;
+        }
+        return Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+      });
+  }, [posts, selectedServiceId, feedFilter, activeHashtag, searchQuery, highlightedPostId]);
 
   const renderCaptionWithHashtags = (text: string) => {
     const parts = text.split(/(#[a-zA-Z0-9_]+)/g);
@@ -191,12 +201,12 @@ export function SocialFeedView({
   };
 
   const handleSharePost = async (post: SocialPost) => {
-    const shareText = `${post.authorName} on SealMate: ${post.headline || post.caption.slice(0, 100)} — ${window.location.origin}`;
+    const postUrl = `${window.location.origin}/?post=${encodeURIComponent(post.id)}`;
     try {
-      await navigator.clipboard.writeText(shareText);
-      onNotify?.("Post link copied to clipboard");
+      await navigator.clipboard.writeText(postUrl);
+      onNotify?.("Direct post link copied to clipboard");
     } catch {
-      onNotify?.("Share link ready", "info");
+      onNotify?.(postUrl, "info");
     }
   };
 
@@ -564,12 +574,35 @@ export function SocialFeedView({
               .map((pid) => products.find((p) => p.id === pid))
               .filter((p): p is ConstructionProduct => Boolean(p));
             const showComments = expandedCommentsPostId === post.id;
+            const isHighlighted = highlightedPostId === post.id;
 
             return (
               <article
+                id={`post-${post.id}`}
                 key={post.id}
-                className="glass-card overflow-hidden rounded-3xl border border-white/80 shadow-sm hover:shadow-md transition"
+                className={cn(
+                  "glass-card overflow-hidden rounded-3xl border shadow-sm hover:shadow-md transition",
+                  isHighlighted
+                    ? "border-teal-500 ring-2 ring-teal-500/40 shadow-md"
+                    : "border-white/80"
+                )}
               >
+                {isHighlighted && (
+                  <div className="flex items-center justify-between gap-2 bg-teal-50 px-4 sm:px-5 py-2 border-b border-teal-100 text-xs">
+                    <span className="font-bold text-teal-800">
+                      Shared Post
+                    </span>
+                    {onClearHighlight && (
+                      <button
+                        type="button"
+                        onClick={onClearHighlight}
+                        className="text-[11px] font-bold text-teal-700 hover:underline cursor-pointer"
+                      >
+                        Dismiss
+                      </button>
+                    )}
+                  </div>
+                )}
                 {/* Post Author Header */}
                 <div className="flex items-center justify-between gap-3 px-4 sm:px-5 pt-4 pb-3">
                   <div className="flex items-center gap-3 min-w-0">

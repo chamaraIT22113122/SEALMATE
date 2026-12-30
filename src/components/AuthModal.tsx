@@ -38,6 +38,7 @@ import {
 } from "@/lib/auth-store";
 import { loginWithFirebaseIdentifier } from "@/lib/firebase-sync";
 import { cn } from "@/lib/utils";
+import { BrandLogo } from "./BrandLogo";
 import { ModalShell } from "./ui/ModalShell";
 
 export interface CompanyRegistrationMeta {
@@ -51,6 +52,8 @@ interface AuthModalProps {
   initialMode?: "signin" | "signup";
   accounts: UserAccount[];
   activeAccountId: string | null;
+  bannerTitle?: string;
+  bannerSubtitle?: string;
   onClose: () => void;
   onSignIn: (account: UserAccount) => void;
   onRegister: (account: UserAccount, companyMeta?: CompanyRegistrationMeta) => void;
@@ -60,6 +63,8 @@ export function AuthModal({
   initialMode = "signin",
   accounts,
   activeAccountId,
+  bannerTitle,
+  bannerSubtitle,
   onClose,
   onSignIn,
   onRegister,
@@ -230,13 +235,13 @@ export function AuthModal({
 
   return (
     <ModalShell
-      ariaLabel={mode === "signin" ? "Sign in to BuildLink" : "Create BuildLink account"}
+      ariaLabel={mode === "signin" ? "Sign in to SealMate" : "Create SealMate account"}
       onClose={onClose}
       maxWidthClass="sm:max-w-lg"
     >
       <div>
         {/* Header */}
-        <div className="relative bg-gradient-to-br from-slate-900 via-slate-900 to-teal-950 px-6 py-5 text-white">
+        <div className="relative bg-gradient-to-br from-[#0c2d5c] via-slate-900 to-teal-950 px-6 py-5 text-white">
           <button
             type="button"
             onClick={onClose}
@@ -246,16 +251,16 @@ export function AuthModal({
             <X className="h-4 w-4" />
           </button>
 
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-600 text-white shadow-sm">
-              <Building2 className="h-5 w-5" />
-            </div>
+          <div className="flex items-center gap-3">
+            <BrandLogo size="sm" className="ring-amber-400/60" />
             <div>
               <h2 className="text-lg font-extrabold tracking-tight leading-none">
-                {mode === "signin" ? "Sign in to BuildLink" : "Create your account"}
+                {bannerTitle ??
+                  (mode === "signin" ? "Sign in to SealMate" : "Create your SealMate account")}
               </h2>
               <p className="text-xs text-slate-300 mt-1">
-                Separate accounts for Homeowners, Contractors &amp; Platform Admins
+                {bannerSubtitle ??
+                  "Sign in with your email address or phone number"}
               </p>
             </div>
           </div>

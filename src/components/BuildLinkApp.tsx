@@ -231,6 +231,8 @@ export function BuildLinkApp() {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [notifMenuOpen, setNotifMenuOpen] = useState(false);
   const [storyViewerIndex, setStoryViewerIndex] = useState<number | null>(null);
+  const [highlightedPostId, setHighlightedPostId] = useState<string | null>(null);
+  const [guestTimedPrompt, setGuestTimedPrompt] = useState(false);
   const [appNotifications, setAppNotifications] = useState<AppNotification[]>([
     {
       id: "n-welcome",
@@ -469,6 +471,30 @@ export function BuildLinkApp() {
     if (!hydrated || !firebaseConfigured || !currentAccount) return;
     void syncFirebaseSignIn(currentAccount);
   }, [hydrated, firebaseConfigured, currentAccount]);
+
+  // Read shared post link (?post=<id>) on initial load
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const sharedId = params.get("post");
+    if (sharedId) {
+      setHighlightedPostId(sharedId);
+      setActiveTab("feed");
+    }
+  }, []);
+
+  // Facebook-style 3-minute guest browsing timer -> prompt Sign In / Register popup
+  useEffect(() => {
+    if (!hydrated || currentAccount) {
+      setGuestTimedPrompt(false);
+      return;
+    }
+    const timerId = window.setTimeout(() => {
+      setGuestTimedPrompt(true);
+      setAuthModalMode("signin");
+    }, 3 * 60 * 1000);
+    return () => window.clearTimeout(timerId);
+  }, [hydrated, currentAccount]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -1314,31 +1340,6 @@ export function BuildLinkApp() {
     );
   }
 
-  if (!currentAccount) {
-    return (
-      <>
-        <AuthGateView
-          language={language}
-          onChangeLanguage={setLanguage}
-          accounts={accounts}
-          onSignIn={handleSignInAccount}
-          onOpenRegister={() => setAuthModalMode("signup")}
-        />
-        {authModalMode && (
-          <AuthModal
-            initialMode={authModalMode}
-            accounts={accounts}
-            activeAccountId={activeAccountId}
-            onClose={() => setAuthModalMode(null)}
-            onSignIn={handleSignInAccount}
-            onRegister={handleRegisterAccount}
-          />
-        )}
-        <ToastStack toasts={toasts} onDismiss={dismissToast} />
-      </>
-    );
-  }
-
   return (
     <div className="min-h-screen flex flex-col">
       <a
@@ -1412,7 +1413,17 @@ export function BuildLinkApp() {
                   key={tab.id}
                   type="button"
                   aria-current={active ? "page" : undefined}
-                  onClick={() => setActiveTab(tab.id)}
+                  onClick={() => {
+                    if (
+                      !currentAccount &&
+                      (tab.id === "messages" || tab.id === "profile")
+                    ) {
+                      setGuestTimedPrompt(false);
+                      setAuthModalMode("signin");
+                      return;
+                    }
+                    setActiveTab(tab.id);
+                  }}
                   className={cn(
                     "relative inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold transition cursor-pointer",
                     active
@@ -1676,20 +1687,28 @@ export function BuildLinkApp() {
               </>
             ) : (
               <div className="flex items-center gap-1.5">
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-teal-300 hover:text-teal-700"
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGuestTimedPrompt(false);
+                    setAuthModalMode("signin");
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-teal-300 hover:text-teal-700 cursor-pointer"
                 >
                   <LogIn className="h-3.5 w-3.5" />
                   {t.signIn}
-                </Link>
-                <Link
-                  href="/register"
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-teal-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-teal-800"
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGuestTimedPrompt(false);
+                    setAuthModalMode("signup");
+                  }}
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-teal-700 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-teal-800 cursor-pointer"
                 >
                   <UserPlus className="h-3.5 w-3.5" />
                   {t.join}
-                </Link>
+                </button>
               </div>
             )}
           </div>
@@ -1732,36 +1751,51 @@ export function BuildLinkApp() {
             companies={companies}
             products={products}
             followedCompanyIds={activeFollowedCompanyIds}
-            onToggleFollow={(companyId) => {
-              if (!currentAccount) return;
-              setAccounts((prev) =>
-                prev.map((a) => {
-                  if (a.id !== currentAccount.id) return a;
-                  const currentList = a.followedCompanyIds ?? [];
-                  const nextList = currentList.includes(companyId)
-                    ? currentList.filter((id) => id !== companyId)
-                    : [...currentList, companyId];
-                  return { ...a, followedCompanyIds: nextList };
-                })
-              );
+            highlightedPostId={highlightedPostId}
+            onClearHighlight={() => {
+              setHighlightedPostId(null);
+              if (typeof window !== "undefined") {
+                const url = new URL(window.location.href);
+                url.searchParams.delete("post");
+                window.history.replaceState({}, "", url.pathname + url.search);
+              }
             }}
+            onToggleFollow={(companyId) =>
+              requireSignedIn(() => {
+                if (!currentAccount) return;
+                setAccounts((prev) =>
+                  prev.map((a) => {
+                    if (a.id !== currentAccount.id) return a;
+                    const currentList = a.followedCompanyIds ?? [];
+                    const nextList = currentList.includes(companyId)
+                      ? currentList.filter((id) => id !== companyId)
+                      : [...currentList, companyId];
+                    return { ...a, followedCompanyIds: nextList };
+                  })
+                );
+              })
+            }
             onToggleLike={(postId) =>
-              setPosts((prev) =>
-                prev.map((p) =>
-                  p.id === postId
-                    ? {
-                        ...p,
-                        likedByMe: !p.likedByMe,
-                        likes: p.likedByMe ? p.likes - 1 : p.likes + 1,
-                      }
-                    : p
+              requireSignedIn(() =>
+                setPosts((prev) =>
+                  prev.map((p) =>
+                    p.id === postId
+                      ? {
+                          ...p,
+                          likedByMe: !p.likedByMe,
+                          likes: p.likedByMe ? p.likes - 1 : p.likes + 1,
+                        }
+                      : p
+                  )
                 )
               )
             }
             onToggleSave={(postId) =>
-              setPosts((prev) =>
-                prev.map((p) =>
-                  p.id === postId ? { ...p, savedByMe: !p.savedByMe } : p
+              requireSignedIn(() =>
+                setPosts((prev) =>
+                  prev.map((p) =>
+                    p.id === postId ? { ...p, savedByMe: !p.savedByMe } : p
+                  )
                 )
               )
             }
@@ -2486,9 +2520,26 @@ export function BuildLinkApp() {
           initialMode={authModalMode}
           accounts={accounts}
           activeAccountId={activeAccountId}
-          onClose={() => setAuthModalMode(null)}
-          onSignIn={handleSignInAccount}
-          onRegister={handleRegisterAccount}
+          bannerTitle={
+            guestTimedPrompt ? "See more on SealMate" : undefined
+          }
+          bannerSubtitle={
+            guestTimedPrompt
+              ? "Sign in or create a free account to continue exploring, post photos, and chat with verified specialists."
+              : undefined
+          }
+          onClose={() => {
+            setAuthModalMode(null);
+            setGuestTimedPrompt(false);
+          }}
+          onSignIn={(acc) => {
+            setGuestTimedPrompt(false);
+            handleSignInAccount(acc);
+          }}
+          onRegister={(acc, meta) => {
+            setGuestTimedPrompt(false);
+            handleRegisterAccount(acc, meta);
+          }}
         />
       )}
 
