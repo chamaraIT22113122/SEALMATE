@@ -239,6 +239,10 @@ export function BuildLinkApp() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [notifMenuOpen, setNotifMenuOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [browserPushState, setBrowserPushState] = useState<
+    "default" | "granted" | "denied" | "unsupported"
+  >("default");
   const [storyViewerIndex, setStoryViewerIndex] = useState<number | null>(null);
   const [highlightedPostId, setHighlightedPostId] = useState<string | null>(null);
   const [isSharedGuestView, setIsSharedGuestView] = useState(false);
@@ -258,7 +262,40 @@ export function BuildLinkApp() {
 
   useEffect(() => {
     document.documentElement.classList.remove("dark");
+    if (typeof window !== "undefined") {
+      if ("Notification" in window) {
+        setBrowserPushState(Notification.permission);
+      } else {
+        setBrowserPushState("unsupported");
+      }
+    }
   }, []);
+
+  const handleRequestBrowserPush = async () => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      notify("Browser push notifications are not supported on this device.", "info");
+      return;
+    }
+    try {
+      const perm = await Notification.requestPermission();
+      setBrowserPushState(perm);
+      if (perm === "granted") {
+        notify("Push notifications enabled! You'll get live alerts.");
+        try {
+          new Notification("SealMate Notifications Active", {
+            body: "You'll now receive instant alerts for chats, comments, and approvals.",
+            icon: "/images/logos/sealmate-logo.png",
+          });
+        } catch {
+          // Ignore service-worker-only browser restriction
+        }
+      } else if (perm === "denied") {
+        notify("Notifications blocked in browser settings.", "warning");
+      }
+    } catch {
+      notify("Could not request notification permission.", "warning");
+    }
+  };
 
   const pushNotification = useCallback(
     (title: string, body: string, type: AppNotification["type"] = "social") => {
@@ -271,8 +308,22 @@ export function BuildLinkApp() {
           read: false,
           type,
         },
-        ...prev.slice(0, 19),
+        ...prev.slice(0, 24),
       ]);
+      if (
+        typeof window !== "undefined" &&
+        "Notification" in window &&
+        Notification.permission === "granted"
+      ) {
+        try {
+          new Notification(title, {
+            body,
+            icon: "/images/logos/sealmate-logo.png",
+          });
+        } catch {
+          // Ignore browsers requiring SW registration for Notification constructor
+        }
+      }
     },
     []
   );
@@ -452,6 +503,8 @@ export function BuildLinkApp() {
             setReminders(data.reminders as MaintenanceReminder[]);
           if (Array.isArray(data.auditLogs))
             setAuditLogs(data.auditLogs as AdminAuditEntry[]);
+          if (Array.isArray(data.appNotifications) && data.appNotifications.length > 0)
+            setAppNotifications(data.appNotifications as AppNotification[]);
         }
       }
     } catch {
@@ -545,6 +598,7 @@ export function BuildLinkApp() {
           reviews,
           reminders,
           auditLogs,
+          appNotifications,
         })
       );
     } catch {
@@ -565,6 +619,7 @@ export function BuildLinkApp() {
     reviews,
     reminders,
     auditLogs,
+    appNotifications,
   ]);
 
   // Per-account isolation: new accounts start with 0 chats, 0 quotes, 0 follows
@@ -1397,7 +1452,7 @@ export function BuildLinkApp() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col overflow-x-clip">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[70] focus:rounded-full focus:bg-teal-700 focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-white focus:shadow-lg"
@@ -1407,19 +1462,19 @@ export function BuildLinkApp() {
 
       {/* Clean Frosted-Glass Architectural Top Bar */}
       <header className="sticky top-0 z-40 glass-card border-b border-slate-200/75 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
-        <div className="mx-auto max-w-6xl px-3.5 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div className="mx-auto max-w-6xl px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
           {/* Brand Logo */}
           <button
             type="button"
             onClick={() => setActiveTab("feed")}
-            className="flex items-center gap-2.5 shrink-0 cursor-pointer group"
+            className="flex items-center gap-2 sm:gap-2.5 shrink-0 cursor-pointer group"
           >
             <BrandLogo
               size="md"
-              className="ring-amber-400/50 group-hover:scale-105"
+              className="h-8 w-8 sm:h-10 sm:w-10 ring-amber-400/50 group-hover:scale-105"
             />
             <div className="text-left">
-              <span className="text-lg font-extrabold tracking-tight text-[#0c2d5c] block leading-none">
+              <span className="text-base sm:text-lg font-extrabold tracking-tight text-[#0c2d5c] block leading-none">
                 SEAL<span className="text-amber-500">MATE</span>
               </span>
               <span className="text-[10px] font-semibold tracking-wide text-slate-500 hidden sm:block mt-0.5">
@@ -1506,8 +1561,26 @@ export function BuildLinkApp() {
             })}
           </nav>
 
-          {/* Notifications Bell + Language Switcher + Account Menu */}
-          <div className="relative flex items-center gap-1.5 sm:gap-2 shrink-0" ref={accountMenuRef}>
+          {/* Mobile Search + Notifications Bell + Language Switcher + Account Menu */}
+          <div className="relative flex items-center gap-1 sm:gap-2 shrink-0" ref={accountMenuRef}>
+            <button
+              type="button"
+              aria-label="Toggle search"
+              onClick={() => {
+                setMobileSearchOpen((o) => !o);
+                setNotifMenuOpen(false);
+                setAccountMenuOpen(false);
+              }}
+              className={cn(
+                "md:hidden flex h-8 w-8 items-center justify-center rounded-full border transition cursor-pointer",
+                mobileSearchOpen || globalSearch
+                  ? "border-teal-600 bg-teal-50 text-teal-700"
+                  : "border-slate-200 bg-white/90 text-slate-600"
+              )}
+            >
+              <Search className="h-4 w-4" />
+            </button>
+
             <div className="relative">
               <button
                 type="button"
@@ -1516,68 +1589,139 @@ export function BuildLinkApp() {
                 onClick={() => {
                   setNotifMenuOpen((o) => !o);
                   setAccountMenuOpen(false);
+                  setMobileSearchOpen(false);
                 }}
                 className="relative flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white/90 text-slate-600 hover:border-teal-300 hover:text-teal-700 transition cursor-pointer"
               >
                 <Bell className="h-4 w-4" />
                 {unreadNotifCount > 0 && (
                   <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-extrabold text-white">
-                    {unreadNotifCount}
+                    {unreadNotifCount > 9 ? "9+" : unreadNotifCount}
                   </span>
                 )}
               </button>
 
               {notifMenuOpen && (
-                <div className="absolute right-0 top-11 z-50 w-72 sm:w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl animate-modal-panel">
-                  <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                    <span className="text-xs font-extrabold text-slate-900">
-                      Notifications
-                    </span>
-                    {unreadNotifCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setAppNotifications((prev) =>
-                            prev.map((n) => ({ ...n, read: true }))
-                          )
-                        }
-                        className="text-[11px] font-bold text-teal-700 hover:underline cursor-pointer"
-                      >
-                        Mark all read
-                      </button>
-                    )}
-                  </div>
-                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-                    {appNotifications.map((n) => (
-                      <div
-                        key={n.id}
-                        className={cn(
-                          "py-2.5 px-2 rounded-xl text-xs transition",
-                          !n.read && "bg-teal-50/50"
+                <>
+                  <div
+                    className="fixed inset-0 z-40 bg-slate-900/20 sm:hidden"
+                    onClick={() => setNotifMenuOpen(false)}
+                  />
+                  <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 z-50 sm:w-80 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xl animate-modal-panel">
+                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
+                      <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                        <Bell className="h-3.5 w-3.5 text-teal-700" />
+                        Notifications
+                        {unreadNotifCount > 0 && (
+                          <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-extrabold text-rose-700">
+                            {unreadNotifCount}
+                          </span>
                         )}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-slate-900">
-                            {n.title}
-                          </span>
-                          <span className="text-[10px] text-slate-400 shrink-0">
-                            {n.timeAgo}
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-600 mt-0.5">
-                          {n.body}
-                        </p>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {unreadNotifCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setAppNotifications((prev) =>
+                                prev.map((n) => ({ ...n, read: true }))
+                              )
+                            }
+                            className="text-[11px] font-bold text-teal-700 hover:underline cursor-pointer"
+                          >
+                            Mark read
+                          </button>
+                        )}
+                        {appNotifications.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setAppNotifications([])}
+                            className="text-[11px] font-semibold text-slate-400 hover:text-rose-600 cursor-pointer"
+                          >
+                            Clear
+                          </button>
+                        )}
                       </div>
-                    ))}
+                    </div>
+
+                    {/* Browser / Mobile Push Permission Banner */}
+                    {browserPushState !== "unsupported" && (
+                      <div className="my-2 flex items-center justify-between gap-2 rounded-xl border border-teal-100 bg-teal-50/70 px-2.5 py-2 text-[11px]">
+                        <span className="font-semibold text-teal-900">
+                          {browserPushState === "granted"
+                            ? "✓ Live device alerts enabled"
+                            : browserPushState === "denied"
+                              ? "Device alerts blocked in browser"
+                              : "Get instant mobile & desktop alerts"}
+                        </span>
+                        {browserPushState === "default" && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRequestBrowserPush()}
+                            className="shrink-0 rounded-full bg-teal-700 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-teal-800 cursor-pointer"
+                          >
+                            Enable
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="max-h-[60vh] sm:max-h-72 overflow-y-auto divide-y divide-slate-100">
+                      {appNotifications.length === 0 ? (
+                        <p className="py-6 text-center text-xs text-slate-400">
+                          You&apos;re all caught up! No notifications yet.
+                        </p>
+                      ) : (
+                        appNotifications.map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              setAppNotifications((prev) =>
+                                prev.map((item) =>
+                                  item.id === n.id ? { ...item, read: true } : item
+                                )
+                              );
+                              setNotifMenuOpen(false);
+                              if (n.type === "message") {
+                                if (currentAccount) setActiveTab("messages");
+                                else setAuthModalMode("signin");
+                              } else if (n.type === "social") {
+                                setActiveTab("feed");
+                              }
+                            }}
+                            className={cn(
+                              "w-full text-left py-2.5 px-2.5 rounded-xl text-xs transition hover:bg-slate-50 cursor-pointer",
+                              !n.read && "bg-teal-50/50"
+                            )}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-slate-900 flex items-center gap-1.5">
+                                {!n.read && (
+                                  <span className="h-1.5 w-1.5 rounded-full bg-teal-600 shrink-0" />
+                                )}
+                                {n.title}
+                              </span>
+                              <span className="text-[10px] text-slate-400 shrink-0">
+                                {n.timeAgo}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                              {n.body}
+                            </p>
+                          </button>
+                        ))
+                      )}
+                    </div>
                   </div>
-                </div>
+                </>
               )}
             </div>
 
             <div
               role="group"
               aria-label="Language"
-              className="inline-flex items-center rounded-full border border-slate-200/90 bg-slate-100/90 p-0.5 text-[11px] font-bold"
+              className="inline-flex items-center rounded-full border border-slate-200/90 bg-slate-100/90 p-0.5 text-[10px] sm:text-[11px] font-bold"
             >
               <button
                 type="button"
@@ -1587,7 +1731,7 @@ export function BuildLinkApp() {
                   notify("Language switched to English", "info");
                 }}
                 className={cn(
-                  "rounded-full px-2 py-1 transition cursor-pointer",
+                  "rounded-full px-1.5 sm:px-2 py-0.5 sm:py-1 transition cursor-pointer",
                   language === "en"
                     ? "bg-white text-slate-900 shadow-2xs"
                     : "text-slate-500 hover:text-slate-900"
@@ -1603,7 +1747,7 @@ export function BuildLinkApp() {
                   notify("භාෂාව සිංහල වෙත මාරු කරන ලදී", "info");
                 }}
                 className={cn(
-                  "rounded-full px-2 py-1 transition cursor-pointer",
+                  "rounded-full px-1.5 sm:px-2 py-0.5 sm:py-1 transition cursor-pointer",
                   language === "si"
                     ? "bg-teal-700 text-white shadow-2xs"
                     : "text-slate-600 hover:text-slate-900"
@@ -1619,7 +1763,7 @@ export function BuildLinkApp() {
                   notify("மொழி தமிழ் ஆக மாற்றப்பட்டது", "info");
                 }}
                 className={cn(
-                  "rounded-full px-2 py-1 transition cursor-pointer",
+                  "rounded-full px-1.5 sm:px-2 py-0.5 sm:py-1 transition cursor-pointer",
                   language === "ta"
                     ? "bg-teal-700 text-white shadow-2xs"
                     : "text-slate-600 hover:text-slate-900"
@@ -1785,6 +1929,34 @@ export function BuildLinkApp() {
             )}
           </div>
         </div>
+
+        {/* Expandable Mobile Search Bar */}
+        {mobileSearchOpen && (
+          <div className="md:hidden border-t border-slate-200/70 bg-white/95 px-3 py-2.5 animate-page-in">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                autoFocus
+                aria-label="Search waterproofing contractors, membranes, and roofs"
+                value={globalSearch}
+                onChange={(e) => setGlobalSearch(e.target.value)}
+                placeholder={t.searchPlaceholder}
+                className="w-full rounded-full border border-slate-200 bg-slate-50 py-2 pl-10 pr-9 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:bg-white focus:outline-none"
+              />
+              {globalSearch && (
+                <button
+                  type="button"
+                  onClick={() => setGlobalSearch("")}
+                  aria-label="Clear search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </header>
 
       {/* Main Content */}
@@ -1896,6 +2068,11 @@ export function BuildLinkApp() {
                   )
                 );
                 void addCommentToPostInFirestore(postId, newComment);
+                pushNotification(
+                  "Comment posted",
+                  `You commented: "${text.slice(0, 60)}"`,
+                  "social"
+                );
               })
             }
             onDeleteComment={(postId, commentId) => {
@@ -1926,6 +2103,11 @@ export function BuildLinkApp() {
                 };
                 setReports((prev) => [newReport, ...prev]);
                 void submitReportToFirestore(newReport);
+                pushNotification(
+                  "Report received",
+                  `Thanks for keeping SealMate safe — our Admin team will review "${reason}".`,
+                  "system"
+                );
                 notify("Report submitted to SealMate Admins", "info");
               })
             }
@@ -1967,6 +2149,11 @@ export function BuildLinkApp() {
                 };
                 setPosts((prev) => [newPost, ...prev]);
                 void savePostToFirestore(newPost);
+                pushNotification(
+                  "Post published to Feed",
+                  draft.caption.slice(0, 70),
+                  "social"
+                );
                 notify("Published to Feed");
               })
             }
@@ -2600,19 +2787,31 @@ export function BuildLinkApp() {
                 key={tab.id}
                 type="button"
                 aria-current={active ? "page" : undefined}
-                onClick={() => setActiveTab(tab.id)}
+                onClick={() => {
+                  if (
+                    !currentAccount &&
+                    (tab.id === "messages" || tab.id === "profile")
+                  ) {
+                    setGuestTimedPrompt(false);
+                    setAuthModalMode("signin");
+                    return;
+                  }
+                  setActiveTab(tab.id);
+                }}
                 className={cn(
-                  "relative flex flex-col items-center justify-center rounded-2xl py-1.5 text-[11px] font-bold transition cursor-pointer",
+                  "relative flex flex-col items-center justify-center rounded-2xl py-1.5 px-0.5 min-h-[50px] text-[10px] font-bold transition cursor-pointer min-w-0",
                   active
-                    ? "text-teal-700"
+                    ? "text-teal-700 bg-teal-50/70"
                     : "text-slate-500 hover:text-slate-900"
                 )}
               >
-                <Icon className={cn("h-5 w-5", active && "stroke-[2.5]")} />
-                <span className="mt-0.5">{tab.label}</span>
+                <Icon className={cn("h-5 w-5 shrink-0", active && "stroke-[2.5]")} />
+                <span className="mt-0.5 truncate max-w-full leading-tight">
+                  {tab.label}
+                </span>
                 {tab.badge ? (
-                  <span className="num-tabular absolute right-4 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-teal-700 px-1 text-[9px] font-extrabold text-white">
-                    {tab.badge}
+                  <span className="num-tabular absolute right-1.5 sm:right-4 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-teal-700 px-1 text-[9px] font-extrabold text-white">
+                    {tab.badge > 9 ? "9+" : tab.badge}
                   </span>
                 ) : null}
               </button>

@@ -197,6 +197,17 @@ body {
   outline-offset: 2px;
 }
 
+/* Mobile safe-area & horizontal overflow guard */
+html,
+body {
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pb-safe {
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+
 /* Respect reduced motion preferences */
 @media (prefers-reduced-motion: reduce) {
   html {
