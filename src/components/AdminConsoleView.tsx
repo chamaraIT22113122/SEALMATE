@@ -29,6 +29,7 @@ import type {
   AdminAuditEntry,
   ConstructionCompany,
   ConstructionProduct,
+  ContentReport,
   Conversation,
   ProjectQuote,
   SocialPost,
@@ -44,6 +45,7 @@ import { isFirebaseConfigured } from "@/lib/firebase";
 type AdminSection =
   | "accounts"
   | "posts"
+  | "reports"
   | "companies"
   | "reviews"
   | "products"
@@ -59,6 +61,8 @@ interface AdminConsoleViewProps {
   conversations: Conversation[];
   quotes: ProjectQuote[];
   auditLogs: AdminAuditEntry[];
+  reports?: ContentReport[];
+  onResolveReport?: (reportId: string, status: "resolved" | "dismissed") => void;
   onApproveAccount: (accountId: string) => void;
   onToggleSuspendAccount: (accountId: string) => void;
   onChangeAccountRole: (accountId: string, role: UserRole) => void;
@@ -86,6 +90,8 @@ export function AdminConsoleView({
   conversations,
   quotes,
   auditLogs,
+  reports = [],
+  onResolveReport,
   onApproveAccount,
   onToggleSuspendAccount,
   onChangeAccountRole,
@@ -254,6 +260,12 @@ export function AdminConsoleView({
       badge: pendingAccountsCount > 0 ? pendingAccountsCount : undefined,
     },
     { id: "posts", label: "Posts & Comments", icon: MessageSquare, badge: posts.length },
+    {
+      id: "reports",
+      label: "Reports",
+      icon: ShieldAlert,
+      badge: reports.filter((r) => r.status === "open").length || undefined,
+    },
     { id: "companies", label: "Companies & CIDA", icon: Building2, badge: companies.length },
     { id: "reviews", label: "Reviews", icon: Star, badge: reviews.length },
     { id: "products", label: "Catalog", icon: Package, badge: products.length },
@@ -587,6 +599,16 @@ export function AdminConsoleView({
                           {acc.email} • {acc.city} • Joined {acc.createdAt}
                           {acc.licenseNumber ? ` • ${acc.licenseNumber}` : ""}
                         </p>
+                        {acc.cidaDocUrl && (
+                          <a
+                            href={acc.cidaDocUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 mt-1 text-[11px] font-bold text-teal-700 hover:underline"
+                          >
+                            ✓ Inspect CIDA Proof ({acc.cidaDocName ?? "Document"})
+                          </a>
+                        )}
                       </div>
                     </div>
 
@@ -1023,6 +1045,82 @@ export function AdminConsoleView({
                 </div>
               </div>
             ))
+          )}
+        </section>
+      )}
+
+      {/* SECTION: USER CONTENT REPORTS */}
+      {section === "reports" && (
+        <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+              <ShieldAlert className="h-4 w-4 text-amber-600" />
+              Community Content Reports
+            </h2>
+            <span className="text-xs text-slate-500">
+              {reports.filter((r) => r.status === "open").length} open
+            </span>
+          </div>
+          {reports.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
+              No community reports submitted yet. Reports from feed posts will appear here for moderation.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {reports.map((rep) => (
+                <div
+                  key={rep.id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
+                          rep.status === "open"
+                            ? "bg-amber-100 text-amber-800"
+                            : rep.status === "resolved"
+                              ? "bg-emerald-100 text-emerald-700"
+                              : "bg-slate-100 text-slate-600"
+                        )}
+                      >
+                        {rep.status}
+                      </span>
+                      <span className="font-bold text-slate-900">
+                        {rep.reason}
+                      </span>
+                    </div>
+                    <p className="text-slate-600">
+                      Target: <strong>{rep.targetLabel || rep.targetId}</strong> • Reported by{" "}
+                      {rep.reporterName}
+                    </p>
+                  </div>
+                  {rep.status === "open" && (
+                    <div className="flex items-center gap-2 shrink-0">
+                      {rep.targetType === "post" && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onRemovePost(rep.targetId);
+                            onResolveReport?.(rep.id, "resolved");
+                          }}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                        >
+                          Remove Post &amp; Resolve
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => onResolveReport?.(rep.id, "dismissed")}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
         </section>
       )}

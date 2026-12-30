@@ -59,7 +59,10 @@ export function getStoredCompanies(): ConstructionCompany[] {
 
 export function getStoredLanguage(): Language {
   const stored = readStoredWorkspace();
-  return stored.language === "si" ? "si" : "en";
+  if (stored.language === "si" || stored.language === "ta") {
+    return stored.language;
+  }
+  return "en";
 }
 
 export function normalizePhone(value: string): string {

@@ -9,11 +9,13 @@ import {
   Check,
   Database,
   Download,
+  FileCheck2,
   FolderPlus,
   ImagePlus,
   KeyRound,
   Laptop,
   LogOut,
+  MailCheck,
   Package,
   PackagePlus,
   PauseCircle,
@@ -22,6 +24,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   Trash2,
+  Upload,
   User,
   Users,
   X,
@@ -41,7 +44,14 @@ import {
   roleLabel,
 } from "@/data/accounts";
 import { cn, formatCurrency } from "@/lib/utils";
-import { compressImageFile } from "@/lib/image-upload";
+import {
+  compressImageFile,
+  readVerificationDocument,
+} from "@/lib/image-upload";
+import {
+  isCurrentFirebaseEmailVerified,
+  sendFirebaseEmailVerification,
+} from "@/lib/firebase-sync";
 import { ModalShell } from "./ui/ModalShell";
 
 type SettingsTab = "profile" | "security" | "notifications" | "data";
@@ -182,6 +192,14 @@ export function AccountSettingsModal({
     account.twoFactorEnabled
   );
   const [sessions, setSessions] = useState(account.sessions);
+  const [cidaDocUrl, setCidaDocUrl] = useState<string | undefined>(
+    account.cidaDocUrl
+  );
+  const [cidaDocName, setCidaDocName] = useState<string | undefined>(
+    account.cidaDocName
+  );
+  const [sendingVerifyEmail, setSendingVerifyEmail] = useState(false);
+  const emailVerified = isCurrentFirebaseEmailVerified();
 
   // Preferences & notifications state
   const [notifications, setNotifications] = useState<AccountNotificationPrefs>(
@@ -221,7 +239,10 @@ export function AccountSettingsModal({
       initials: computeInitials(trimmedName),
       avatarGradient,
       avatarUrl,
+      coverImageUrl,
       licenseNumber: licenseNumber.trim() || undefined,
+      cidaDocUrl,
+      cidaDocName,
     };
     const companyPatch: Partial<ConstructionCompany> | undefined =
       account.role === "company"
@@ -806,6 +827,64 @@ export function AccountSettingsModal({
                         </p>
                       )}
                     </div>
+
+                    {/* CIDA / Business Registration Proof Upload */}
+                    <div className="border-t border-teal-200/70 pt-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                          <FileCheck2 className="h-3.5 w-3.5 text-teal-700" />
+                          CIDA / Business Verification Document
+                        </span>
+                        <label className="inline-flex items-center gap-1 rounded-full bg-[#0c2d5c] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#092246] cursor-pointer">
+                          <Upload className="h-3 w-3 text-amber-400" />
+                          {cidaDocUrl ? "Replace Proof" : "Upload Proof"}
+                          <input
+                            type="file"
+                            accept="image/*,application/pdf"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              try {
+                                const doc = await readVerificationDocument(file);
+                                setCidaDocUrl(doc.url);
+                                setCidaDocName(doc.name);
+                                onNotify(
+                                  "CIDA document attached — click Save Profile Changes to submit for Admin verification"
+                                );
+                              } catch (err) {
+                                onNotify(
+                                  err instanceof Error
+                                    ? err.message
+                                    : "Could not read file",
+                                  "warning"
+                                );
+                              }
+                              e.target.value = "";
+                            }}
+                          />
+                        </label>
+                      </div>
+                      {cidaDocUrl ? (
+                        <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs">
+                          <span className="font-semibold text-emerald-900 truncate">
+                            ✓ {cidaDocName ?? "CIDA Verification Document"}
+                          </span>
+                          <a
+                            href={cidaDocUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="shrink-0 font-bold text-teal-700 hover:underline"
+                          >
+                            Preview
+                          </a>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-slate-500">
+                          Upload your CIDA registration certificate or business registration (JPG/PNG/PDF) so a SealMate Admin can verify your company badge.
+                        </p>
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -823,6 +902,48 @@ export function AccountSettingsModal({
 
             {tab === "security" && (
               <div className="space-y-6">
+                {/* Cloud Email Verification */}
+                <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <MailCheck
+                      className={cn(
+                        "h-5 w-5 shrink-0 mt-0.5",
+                        emailVerified ? "text-emerald-600" : "text-teal-700"
+                      )}
+                    />
+                    <div>
+                      <h3 className="text-xs font-extrabold text-slate-900">
+                        Email Verification
+                      </h3>
+                      <p className="text-[11px] text-slate-500 mt-0.5">
+                        {emailVerified
+                          ? "Your email address is verified with Firebase Authentication."
+                          : "Verify your email address to strengthen account recovery and trust."}
+                      </p>
+                    </div>
+                  </div>
+                  {emailVerified ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-800 shrink-0">
+                      <Check className="h-3.5 w-3.5" />
+                      Verified
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={sendingVerifyEmail}
+                      onClick={async () => {
+                        setSendingVerifyEmail(true);
+                        const res = await sendFirebaseEmailVerification();
+                        setSendingVerifyEmail(false);
+                        onNotify(res.message, res.ok ? "success" : "info");
+                      }}
+                      className="shrink-0 rounded-full border border-teal-200 bg-white px-3.5 py-1.5 text-xs font-bold text-teal-700 hover:bg-teal-50 disabled:opacity-60 cursor-pointer"
+                    >
+                      {sendingVerifyEmail ? "Sending…" : "Send Verification Email"}
+                    </button>
+                  )}
+                </div>
+
                 {/* Change Password */}
                 <form onSubmit={handleChangePassword} className="space-y-3.5">
                   <div>

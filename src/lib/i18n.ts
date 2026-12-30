@@ -1,4 +1,4 @@
-export type Language = "en" | "si";
+export type Language = "en" | "si" | "ta";
 
 export const UI_COPY: Record<
   Language,
@@ -73,7 +73,7 @@ export const UI_COPY: Record<
     discoverTitle:
       "Find trusted waterproofing pros & the exact membrane system your building needs.",
     discoverSubtitle:
-      "Filter by Sri Lanka district & city, compare Economy / Standard / Premium membranes, chat directly with verified contractors, and export itemized LKR PDF quotes.",
+      "Filter by Sri Lanka district & city, compare waterproofing membranes, chat directly with verified contractors, and export itemized LKR PDF quotes.",
     discoverSearchPlaceholder: "Search PU membranes, roof slabs, bathrooms, SikaTech...",
     filterByLocation: "Filter by Sri Lanka District & City",
     districtLabel: "District",
@@ -119,7 +119,7 @@ export const UI_COPY: Record<
     discoverTitle:
       "විශ්වාසනීය ජල ආරක්ෂණ විශේෂඥයින් සහ ඔබේ ගොඩනැගිල්ලට ගැළපෙන නිෂ්පාදන සොයන්න.",
     discoverSubtitle:
-      "දිස්ත්‍රික්කය සහ නගරය අනුව ආයතන සොයන්න, Economy / Standard / Premium නිෂ්පාදන සසඳන්න, සෘජුවම කතාබස් කර රුපියල් PDF මිල ගණන් ලබාගන්න.",
+      "දිස්ත්‍රික්කය සහ නගරය අනුව ආයතන සොයන්න, ජල ආරක්ෂණ නිෂ්පාදන සසඳන්න, සෘජුවම කතාබස් කර රුපියල් PDF මිල ගණන් ලබාගන්න.",
     discoverSearchPlaceholder: "PU මෙම්බ්‍රේන්, වහල ස්ලැබ්, නාන කාමර සොයන්න...",
     filterByLocation: "දිස්ත්‍රික්කය සහ නගරය අනුව සොයන්න",
     districtLabel: "දිස්ත්‍රික්කය",
@@ -137,6 +137,52 @@ export const UI_COPY: Record<
       "මෙම දිස්ත්‍රික්කය/නගරය සඳහා ජල ආරක්ෂණ ආයතන හමු නොවීය. දිස්ත්‍රික්කයේ සියලුම නගර හෝ වෙනත් දිස්ත්‍රික්කයක් තෝරන්න.",
     footerTagline: "CIDA බලපත්‍රලත් ජල ආරක්ෂණ විශේෂඥයින් • ශ්‍රී ලංකාවේ දිස්ත්‍රික්ක 25",
   },
+  ta: {
+    brandSubtitle: "நீர்ப்புகா மையம் • LKR",
+    searchPlaceholder: "நீர்ப்புகா நிபுணர்கள், PU பூச்சுகள் தேடுங்கள்...",
+    navFeed: "பதிவுகள்",
+    navDiscover: "கண்டறியவும்",
+    navTools: "ஸ்மார்ட் கருவிகள்",
+    navMessages: "செய்திகள்",
+    signIn: "உள்நுழைக",
+    join: "இணையவும்",
+    accountSettings: "கணக்கு அமைப்புகள்",
+    switchAccount: "கணக்கு மாற்றவும்",
+    createAccount: "புதிய கணக்கு உருவாக்குக",
+    signOut: "வெளியேறு",
+    materialCalculator: "பொருள் கணிப்பான்",
+    aiLeakAdvisor: "AI கசிவு ஆலோசகர்",
+    directChats: "நேரடி உரையாடல்",
+    quotesVisits: "மதிப்பீடுகள் & பார்வைகள்",
+    proLeadCrm: "நிறுவன CRM",
+    adminConsole: "நிர்வாக பலகம்",
+    heroBadge: "இலங்கையின் சரிபார்க்கப்பட்ட நீர்ப்புகா வலையமைப்பு",
+    heroTitle: "கசிவில்லா கூரைகள், குளியலறைகள் & சுவர்கள் — எழுத்துப்பூர்வ உத்தரவாதத்துடன்.",
+    heroSubtitle:
+      "இலங்கையின் 25 மாவட்டங்களிலும் CIDA-சரிபார்க்கப்பட்ட நீர்ப்புகா நிபுணர்களை ஒப்பிடுங்கள், LKR செலவை கணக்கிடுங்கள், நேரடியாக உரையாடுங்கள்.",
+    calculateCost: "செலவை கணக்கிடு",
+    discoverBadge: "CIDA-சரிபார்க்கப்பட்ட நீர்ப்புகா நிபுணர்கள் • இலங்கையின் 25 மாவட்டங்கள்",
+    discoverTitle:
+      "நம்பகமான நீர்ப்புகா நிபுணர்கள் மற்றும் சரியான பூச்சு தயாரிப்புகளைக் கண்டறியுங்கள்.",
+    discoverSubtitle:
+      "மாவட்டம் மற்றும் நகரம் வாரியாக நிபுணர்களைத் தேடுங்கள், நீர்ப்புகா பொருட்களை ஒப்பிடுங்கள், நேரடியாக உரையாடுங்கள்.",
+    discoverSearchPlaceholder: "PU பூச்சுகள், கூரை, குளியலறை, SikaTech தேடுங்கள்...",
+    filterByLocation: "இலங்கை மாவட்டம் & நகரம் வாரியாக வடிகட்டுக",
+    districtLabel: "மாவட்டம்",
+    cityLabel: "நகரம்",
+    allDistricts: "அனைத்து 25 மாவட்டங்கள் (இலங்கை)",
+    allCitiesInDistrict: (d) => `${d} மாவட்டத்தின் அனைத்து நகரங்கள்`,
+    allCitiesIslandwide: "அனைத்து நகரங்கள் (முதலில் மாவட்டத்தைத் தேர்ந்தெடுக்கவும்)",
+    resetLocation: "இடத்தை மீட்டமை",
+    waterproofingSystems: "நீர்ப்புகா அமைப்புகள்",
+    allSystems: "அனைத்து அமைப்புகள்",
+    waterproofingPros: "நீர்ப்புகா நிபுணர்கள்",
+    membranesProducts: "நீர்ப்புகா தயாரிப்புகள்",
+    verifiedCidaOnly: "CIDA-சரிபார்க்கப்பட்டவை மட்டும்",
+    noProsFound:
+      "இந்த மாவட்டம்/நகரத்தில் நீர்ப்புகா நிறுவனங்கள் இல்லை. அனைத்து நகரங்கள் அல்லது வேறு மாவட்டத்தைத் தேர்ந்தெடுக்கவும்.",
+    footerTagline: "CIDA-சரிபார்க்கப்பட்ட நீர்ப்புகா நிபுணர்கள் • இலங்கையின் 25 மாவட்டங்கள்",
+  },
 };
 
 export const SERVICE_NAMES_SI: Record<string, string> = {
@@ -148,6 +194,15 @@ export const SERVICE_NAMES_SI: Record<string, string> = {
   "srv-tank-wp": "ජල ටැංකි සහ සම්ප් ආලේපනය",
 };
 
+export const SERVICE_NAMES_TA: Record<string, string> = {
+  "srv-waterproofing": "கூரை ஸ்லாப் நீர்ப்புகாப்பு",
+  "srv-bathroom-wp": "குளியலறை நீர்ப்புகாப்பு",
+  "srv-terrace-wp": "பால்கனி & மொட்டை மாடி சீலிங்",
+  "srv-wall-wp": "வெளிப்புற சுவர் ஈரப்பதம் தடுப்பு",
+  "srv-basement-wp": "அடித்தளம் & தடுப்புச் சுவர்",
+  "srv-tank-wp": "நீர் தொட்டி & சம்ப் பூச்சு",
+};
+
 export function getServiceLabel(
   serviceId: string,
   fallbackEn: string,
@@ -155,6 +210,9 @@ export function getServiceLabel(
 ): string {
   if (lang === "si" && SERVICE_NAMES_SI[serviceId]) {
     return SERVICE_NAMES_SI[serviceId];
+  }
+  if (lang === "ta" && SERVICE_NAMES_TA[serviceId]) {
+    return SERVICE_NAMES_TA[serviceId];
   }
   return fallbackEn;
 }

@@ -16,6 +16,11 @@ rules_version = '2';
 //   - bio: string (optional, 0..500 chars)
 //   - initials: string (optional, 1..4 chars)
 //   - avatarGradient: string (optional, 1..100 chars)
+//   - avatarUrl: string (optional, http/https/data URL or empty, <= 200000 chars)
+//   - coverUrl: string (optional, http/https/data URL or empty, <= 200000 chars)
+//   - cidaDocUrl: string (optional, http/https/data URL or empty, <= 200000 chars)
+//   - cidaDocName: string (optional, 0..150 chars)
+//   - followedCompanyIds: list<string> (optional, <= 200 items)
 //   - verified: bool (required, must be false on self-registration, immutable for non-admins)
 //   - twoFactorEnabled: bool (optional)
 //   - defaultMaterialTier: string (optional, enum: 'economy' | 'standard' | 'premium')
@@ -89,8 +94,10 @@ rules_version = '2';
 //   - authorSubtitle: string (optional, 0..150 chars)
 //   - authorAvatarInitials: string (optional, 1..4 chars)
 //   - authorGradient: string (optional, 0..100 chars)
+//   - authorAvatarUrl: string (optional, http/https/data URL or empty, <= 200000 chars)
 //   - authorLogoUrl: string (optional, valid http/https URL, <= 2048 chars)
 //   - verified: bool (optional, false on non-admin create, admin-only on update)
+//   - pinned: bool (optional)
 //   - companyId: string (optional, 1..128 chars)
 //   - serviceId: string (required, 1..80 chars)
 //   - location: string (required, 1..120 chars)
@@ -98,6 +105,7 @@ rules_version = '2';
 //   - caption: string (required, 1..3000 chars)
 //   - visualGradient: string (optional, 0..100 chars)
 //   - imageUrl: string (optional, valid http/https URL, <= 2048 chars)
+//   - imageUrls: list<string> (optional, <= 6 items)
 //   - beforeLabel: string (optional, 0..120 chars)
 //   - afterLabel: string (optional, 0..120 chars)
 //   - budgetLabel: string (optional, 0..80 chars)
@@ -213,6 +221,22 @@ rules_version = '2';
 //   - timestamp: timestamp | ISO date string (required)
 //   NOTE: Admin-only read and create; strictly immutable (no update/delete).
 //
+// Collection: reports
+// Document ID: {reportId}
+// Fields:
+//   - reporterId: string (required, Firebase Auth UID, immutable)
+//   - reporterName: string (optional, 1..100 chars)
+//   - targetType: string (required, enum: 'post' | 'comment' | 'user' | 'company', immutable)
+//   - targetId: string (required, 1..128 chars, immutable)
+//   - reason: string (required, 3..500 chars)
+//   - details: string (optional, 0..1000 chars)
+//   - status: string (required, enum: 'open' | 'reviewed' | 'resolved' | 'dismissed'; must be 'open' on create)
+//   - resolutionNote: string (optional, 0..500 chars, admin-only)
+//   - resolvedBy: string (optional, 1..128 chars, admin-only)
+//   - createdAt: timestamp | ISO date string (required, immutable)
+//   - updatedAt: timestamp | ISO date string (optional)
+//   NOTE: Active users can create open reports; read/update/delete are admin-only.
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -228,20 +252,6 @@ service cloud.firestore {
 
     function isOwner(userId) {
       return isAuthenticated() && request.auth.uid == userId;
-    }
-
-    function isDocOwner() {
-      return isAuthenticated() && request.auth.uid == resource.data.uid;
-    }
-
-    function uidUnchanged() {
-      return !('uid' in request.resource.data) ||
-        request.resource.data.uid == request.auth.uid;
-    }
-
-    function uidNotModified() {
-      return !('uid' in request.resource.data) ||
-        request.resource.data.uid == resource.data.uid;
     }
 
     function userDocExists() {
@@ -334,6 +344,22 @@ service cloud.firestore {
       return !(field in data) || isValidUrl(data[field]);
     }
 
+    function isValidMediaUrl(val, maxLen) {
+      return val is string &&
+        val.size() <= maxLen &&
+        (
+          val == '' ||
+          val.matches("^https://.*") ||
+          val.matches("^http://.*") ||
+          val.matches("^data:image/.*") ||
+          val.matches("^data:application/pdf;.*")
+        );
+    }
+
+    function isValidOptionalMediaUrl(data, field, maxLen) {
+      return !(field in data) || isValidMediaUrl(data[field], maxLen);
+    }
+
     function isValidEmail(email) {
       return email is string &&
         email.size() <= 254 &&
@@ -395,7 +421,9 @@ service cloud.firestore {
     function isValidUser(data) {
       return hasOnlyAllowedFields([
           'role', 'status', 'name', 'email', 'phone', 'city', 'bio',
-          'initials', 'avatarGradient', 'verified', 'twoFactorEnabled',
+          'initials', 'avatarGradient', 'avatarUrl', 'coverUrl',
+          'cidaDocUrl', 'cidaDocName', 'followedCompanyIds',
+          'verified', 'twoFactorEnabled',
           'defaultMaterialTier', 'companyId', 'licenseNumber',
           'deactivatedAt', 'deactivationReason', 'notifications',
           'createdAt', 'updatedAt'
@@ -410,6 +438,11 @@ service cloud.firestore {
         isValidOptionalString(data, 'bio', 0, 500) &&
         isValidOptionalString(data, 'initials', 1, 4) &&
         isValidOptionalString(data, 'avatarGradient', 1, 100) &&
+        isValidOptionalMediaUrl(data, 'avatarUrl', 200000) &&
+        isValidOptionalMediaUrl(data, 'coverUrl', 200000) &&
+        isValidOptionalMediaUrl(data, 'cidaDocUrl', 200000) &&
+        isValidOptionalString(data, 'cidaDocName', 0, 150) &&
+        isValidOptionalList(data, 'followedCompanyIds', 200) &&
         data.verified is bool &&
         isValidOptionalBool(data, 'twoFactorEnabled') &&
         (!('defaultMaterialTier' in data) || data.defaultMaterialTier in ['economy', 'standard', 'premium']) &&
@@ -490,11 +523,12 @@ service cloud.firestore {
     function isValidPost(data) {
       return hasOnlyAllowedFields([
           'authorId', 'kind', 'authorName', 'authorSubtitle',
-          'authorAvatarInitials', 'authorGradient', 'authorLogoUrl',
-          'verified', 'companyId', 'serviceId', 'location',
-          'headline', 'caption', 'visualGradient', 'imageUrl',
-          'beforeLabel', 'afterLabel', 'budgetLabel', 'durationLabel',
-          'taggedProductIds', 'likes', 'comments', 'createdAt', 'updatedAt'
+          'authorAvatarInitials', 'authorGradient', 'authorAvatarUrl',
+          'authorLogoUrl', 'verified', 'pinned', 'companyId', 'serviceId',
+          'location', 'headline', 'caption', 'visualGradient', 'imageUrl',
+          'imageUrls', 'beforeLabel', 'afterLabel', 'budgetLabel',
+          'durationLabel', 'taggedProductIds', 'likes', 'comments',
+          'createdAt', 'updatedAt'
         ]) &&
         hasRequiredFields(['authorId', 'kind', 'authorName', 'serviceId', 'location', 'headline', 'caption', 'createdAt']) &&
         isValidString(data.authorId, 1, 128) &&
@@ -503,8 +537,10 @@ service cloud.firestore {
         isValidOptionalString(data, 'authorSubtitle', 0, 150) &&
         isValidOptionalString(data, 'authorAvatarInitials', 1, 4) &&
         isValidOptionalString(data, 'authorGradient', 0, 100) &&
+        isValidOptionalMediaUrl(data, 'authorAvatarUrl', 200000) &&
         isValidOptionalUrl(data, 'authorLogoUrl') &&
         isValidOptionalBool(data, 'verified') &&
+        isValidOptionalBool(data, 'pinned') &&
         isValidOptionalString(data, 'companyId', 1, 128) &&
         isValidString(data.serviceId, 1, 80) &&
         isValidString(data.location, 1, 120) &&
@@ -512,6 +548,7 @@ service cloud.firestore {
         isValidString(data.caption, 1, 3000) &&
         isValidOptionalString(data, 'visualGradient', 0, 100) &&
         isValidOptionalUrl(data, 'imageUrl') &&
+        isValidOptionalList(data, 'imageUrls', 6) &&
         isValidOptionalString(data, 'beforeLabel', 0, 120) &&
         isValidOptionalString(data, 'afterLabel', 0, 120) &&
         isValidOptionalString(data, 'budgetLabel', 0, 80) &&
@@ -521,6 +558,18 @@ service cloud.firestore {
         isValidOptionalList(data, 'comments', 100) &&
         isValidTimestamp(data.createdAt) &&
         isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidPostLikeUpdate() {
+      let prevLikes = ('likes' in resource.data && resource.data.likes is number)
+        ? resource.data.likes
+        : 0;
+      let nextLikes = request.resource.data.likes;
+      return isActiveUser() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']) &&
+        nextLikes is number &&
+        nextLikes >= 0 &&
+        (nextLikes == prevLikes + 1 || nextLikes == prevLikes - 1);
     }
 
     function isValidComment(data) {
@@ -686,6 +735,26 @@ service cloud.firestore {
         isValidTimestamp(data.timestamp);
     }
 
+    function isValidReport(data) {
+      return hasOnlyAllowedFields([
+          'reporterId', 'reporterName', 'targetType', 'targetId',
+          'reason', 'details', 'status', 'resolutionNote',
+          'resolvedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        hasRequiredFields(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt']) &&
+        isValidString(data.reporterId, 1, 128) &&
+        isValidOptionalString(data, 'reporterName', 1, 100) &&
+        data.targetType in ['post', 'comment', 'user', 'company'] &&
+        isValidString(data.targetId, 1, 128) &&
+        isValidString(data.reason, 3, 500) &&
+        isValidOptionalString(data, 'details', 0, 1000) &&
+        data.status in ['open', 'reviewed', 'resolved', 'dismissed'] &&
+        isValidOptionalString(data, 'resolutionNote', 0, 500) &&
+        isValidOptionalString(data, 'resolvedBy', 1, 128) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidOptionalTimestamp(data, 'updatedAt');
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -720,9 +789,10 @@ service cloud.firestore {
           areImmutableFieldsUnchanged(['role', 'verified', 'companyId', 'createdAt']) &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name', 'email', 'phone', 'city', 'bio', 'initials',
-            'avatarGradient', 'twoFactorEnabled', 'defaultMaterialTier',
-            'licenseNumber', 'notifications', 'status', 'deactivatedAt',
-            'deactivationReason', 'updatedAt'
+            'avatarGradient', 'avatarUrl', 'coverUrl', 'cidaDocUrl',
+            'cidaDocName', 'followedCompanyIds', 'twoFactorEnabled',
+            'defaultMaterialTier', 'licenseNumber', 'notifications',
+            'status', 'deactivatedAt', 'deactivationReason', 'updatedAt'
           ]) &&
           (
             request.resource.data.status == resource.data.status ||
@@ -738,9 +808,9 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 2. Companies (Authenticated browse; owner updates non-verification fields; admin manages verified/featured/delete)
+    // 2. Companies (Public read for guest browsing; owner updates non-verification fields; admin manages verified/featured/delete)
     match /companies/{companyId} {
-      allow read: if isAuthenticated();
+      allow read: if true;
 
       allow create: if isValidCompany(request.resource.data) && (
         (
@@ -765,9 +835,9 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 3. Products (Authenticated read; pro companies & admins create; admin-only sponsored toggle & delete)
+    // 3. Products (Public read for guest browsing; pro companies & admins create; admin-only sponsored toggle & delete)
     match /products/{productId} {
-      allow read: if isAuthenticated();
+      allow read: if true;
 
       allow create: if isValidProduct(request.resource.data) && (
         (
@@ -792,9 +862,9 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 4. Posts & Comments Subcollection
+    // 4. Posts & Comments Subcollection (Public read for guest browsing & shared /post/[id] links)
     match /posts/{postId} {
-      allow read: if isAuthenticated();
+      allow read: if true;
 
       allow create: if isValidPost(request.resource.data) && (
         (
@@ -814,14 +884,14 @@ service cloud.firestore {
           resource.data.authorId == request.auth.uid &&
           areImmutableFieldsUnchanged(['authorId', 'createdAt', 'verified'])
         ) ||
+        isValidPostLikeUpdate() ||
         isAdmin()
       );
 
       allow delete: if (isActiveUser() && resource.data.authorId == request.auth.uid) || isAdmin();
 
       match /comments/{commentId} {
-        allow read: if isAuthenticated() &&
-          exists(/databases/$(database)/documents/posts/$(postId));
+        allow read: if true;
 
         allow create: if isActiveUser() &&
           exists(/databases/$(database)/documents/posts/$(postId)) &&
@@ -939,9 +1009,9 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-    // 7. Reviews (Authenticated read; active homeowners create; admin-only delete/moderation)
+    // 7. Reviews (Public read for guest browsing; active homeowners create; admin-only delete/moderation)
     match /reviews/{reviewId} {
-      allow read: if isAuthenticated();
+      allow read: if true;
 
       allow create: if isValidReview(request.resource.data) && (
         (
@@ -985,6 +1055,24 @@ service cloud.firestore {
 
       allow update: if false;
       allow delete: if false;
+    }
+
+    // 10. Moderation Reports (Active users create open reports; admin-only read/update/delete)
+    match /reports/{reportId} {
+      allow read: if isAdmin();
+
+      allow create: if isActiveUser() &&
+        isValidReport(request.resource.data) &&
+        request.resource.data.reporterId == request.auth.uid &&
+        request.resource.data.status == 'open' &&
+        !('resolutionNote' in request.resource.data) &&
+        !('resolvedBy' in request.resource.data);
+
+      allow update: if isAdmin() &&
+        isValidReport(request.resource.data) &&
+        areImmutableFieldsUnchanged(['reporterId', 'targetType', 'targetId', 'createdAt']);
+
+      allow delete: if isAdmin();
     }
 
     // ===============================================================

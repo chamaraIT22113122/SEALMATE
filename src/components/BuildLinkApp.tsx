@@ -46,6 +46,7 @@ import type {
   ChatMessage,
   ConstructionCompany,
   ConstructionProduct,
+  ContentReport,
   Conversation,
   LeadStage,
   MaintenanceReminder,
@@ -62,12 +63,20 @@ import { UI_COPY, type Language } from "@/lib/i18n";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { isFirebaseConfigured } from "@/lib/firebase";
 import {
+  addCommentToPostInFirestore,
+  deleteCommentFromPostInFirestore,
   deletePostFromFirestore,
+  saveCompanyToFirestore,
   savePostToFirestore,
+  saveProductToFirestore,
   saveReminderToFirestore,
+  saveReviewToFirestore,
+  submitReportToFirestore,
   subscribeToFirebaseRealtime,
   syncFirebaseSignIn,
   syncFirebaseSignOut,
+  togglePostLikeInFirestore,
+  updatePostInFirestore,
 } from "@/lib/firebase-sync";
 import { SocialFeedView } from "./SocialFeedView";
 import type { CompanyRegistrationMeta } from "./AuthModal";
@@ -232,7 +241,9 @@ export function BuildLinkApp() {
   const [notifMenuOpen, setNotifMenuOpen] = useState(false);
   const [storyViewerIndex, setStoryViewerIndex] = useState<number | null>(null);
   const [highlightedPostId, setHighlightedPostId] = useState<string | null>(null);
+  const [isSharedGuestView, setIsSharedGuestView] = useState(false);
   const [guestTimedPrompt, setGuestTimedPrompt] = useState(false);
+  const [reports, setReports] = useState<ContentReport[]>([]);
   const [appNotifications, setAppNotifications] = useState<AppNotification[]>([
     {
       id: "n-welcome",
@@ -403,7 +414,11 @@ export function BuildLinkApp() {
         const parsed: unknown = JSON.parse(saved);
         if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
           const data = parsed as Record<string, unknown>;
-          if (data.language === "en" || data.language === "si")
+          if (
+            data.language === "en" ||
+            data.language === "si" ||
+            data.language === "ta"
+          )
             setLanguage(data.language);
           if (Array.isArray(data.accounts) && data.accounts.length > 0)
             setAccounts(data.accounts as UserAccount[]);
@@ -459,6 +474,14 @@ export function BuildLinkApp() {
           return novel.length > 0 ? [...novel, ...prev] : prev;
         });
       },
+      onRemoteReports: (remoteReports) => {
+        if (remoteReports.length === 0) return;
+        setReports((prev) => {
+          const existingIds = new Set(prev.map((r) => r.id));
+          const novel = remoteReports.filter((rr) => !existingIds.has(rr.id));
+          return novel.length > 0 ? [...novel, ...prev] : prev;
+        });
+      },
     });
 
     return () => {
@@ -472,29 +495,36 @@ export function BuildLinkApp() {
     void syncFirebaseSignIn(currentAccount);
   }, [hydrated, firebaseConfigured, currentAccount]);
 
-  // Read shared post link (?post=<id>) on initial load
+  // Read shared post (?post=<id>) or company (?company=<id>) link on initial load
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
     const sharedId = params.get("post");
+    const sharedCompanyId = params.get("company");
     if (sharedId) {
       setHighlightedPostId(sharedId);
+      setIsSharedGuestView(true);
       setActiveTab("feed");
+    } else if (sharedCompanyId) {
+      setIsSharedGuestView(true);
+      setActiveTab("discover");
+      const found = companies.find((c) => c.id === sharedCompanyId);
+      if (found) setDetailCompany(found);
     }
   }, []);
 
-  // Facebook-style 3-minute guest browsing timer -> prompt Sign In / Register popup
+  // Shared-link guest preview timer: show Sign In / Register popup after 1m 30s (90 seconds)
   useEffect(() => {
-    if (!hydrated || currentAccount) {
+    if (!hydrated || currentAccount || !isSharedGuestView) {
       setGuestTimedPrompt(false);
       return;
     }
     const timerId = window.setTimeout(() => {
       setGuestTimedPrompt(true);
       setAuthModalMode("signin");
-    }, 3 * 60 * 1000);
+    }, 90 * 1000);
     return () => window.clearTimeout(timerId);
-  }, [hydrated, currentAccount]);
+  }, [hydrated, currentAccount, isSharedGuestView]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -1340,6 +1370,32 @@ export function BuildLinkApp() {
     );
   }
 
+  // Default to Facebook-style Login page unless visiting a shared post/company link
+  if (!currentAccount && !isSharedGuestView) {
+    return (
+      <>
+        <AuthGateView
+          language={language}
+          onChangeLanguage={setLanguage}
+          accounts={accounts}
+          onSignIn={handleSignInAccount}
+          onOpenRegister={() => setAuthModalMode("signup")}
+        />
+        {authModalMode && (
+          <AuthModal
+            initialMode={authModalMode}
+            accounts={accounts}
+            activeAccountId={activeAccountId}
+            onClose={() => setAuthModalMode(null)}
+            onSignIn={handleSignInAccount}
+            onRegister={handleRegisterAccount}
+          />
+        )}
+        <ToastStack toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen flex flex-col">
       <a
@@ -1554,6 +1610,22 @@ export function BuildLinkApp() {
                 )}
               >
                 සිං
+              </button>
+              <button
+                type="button"
+                aria-pressed={language === "ta"}
+                onClick={() => {
+                  setLanguage("ta");
+                  notify("மொழி தமிழ் ஆக மாற்றப்பட்டது", "info");
+                }}
+                className={cn(
+                  "rounded-full px-2 py-1 transition cursor-pointer",
+                  language === "ta"
+                    ? "bg-teal-700 text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                )}
+              >
+                தமி
               </button>
             </div>
 
@@ -1776,19 +1848,22 @@ export function BuildLinkApp() {
               })
             }
             onToggleLike={(postId) =>
-              requireSignedIn(() =>
+              requireSignedIn(() => {
+                const target = posts.find((p) => p.id === postId);
+                const delta: 1 | -1 = target?.likedByMe ? -1 : 1;
                 setPosts((prev) =>
                   prev.map((p) =>
                     p.id === postId
                       ? {
                           ...p,
                           likedByMe: !p.likedByMe,
-                          likes: p.likedByMe ? p.likes - 1 : p.likes + 1,
+                          likes: Math.max(0, p.likes + delta),
                         }
                       : p
                   )
-                )
-              )
+                );
+                void togglePostLikeInFirestore(postId, delta);
+              })
             }
             onToggleSave={(postId) =>
               requireSignedIn(() =>
@@ -1800,31 +1875,60 @@ export function BuildLinkApp() {
               )
             }
             onAddComment={(postId, text) =>
-              requireSignedIn(() =>
+              requireSignedIn(() => {
+                const newComment = {
+                  id: `cm-${Date.now()}`,
+                  authorId: currentAccount?.id,
+                  authorName: currentAccount?.name ?? "User",
+                  authorRole:
+                    role === "company" ? ("company" as const) : ("homeowner" as const),
+                  text,
+                  timeAgo: "Just now",
+                };
                 setPosts((prev) =>
                   prev.map((p) =>
                     p.id === postId
                       ? {
                           ...p,
-                          comments: [
-                            ...p.comments,
-                            {
-                              id: `cm-${Date.now()}`,
-                              authorName: currentAccount?.name ?? "User",
-                              authorRole:
-                                role === "company" ? "company" : "homeowner",
-                              text,
-                              timeAgo: "Just now",
-                            },
-                          ],
+                          comments: [...p.comments, newComment],
                         }
                       : p
                   )
-                )
-              )
+                );
+                void addCommentToPostInFirestore(postId, newComment);
+              })
             }
-            onDeleteComment={role === "admin" ? handleRemoveComment : undefined}
-            onDeletePost={role === "admin" ? handleRemovePost : undefined}
+            onDeleteComment={(postId, commentId) => {
+              handleRemoveComment(postId, commentId);
+              void deleteCommentFromPostInFirestore(postId, commentId);
+            }}
+            onDeletePost={handleRemovePost}
+            onEditPost={(postId, caption) => {
+              setPosts((prev) =>
+                prev.map((p) => (p.id === postId ? { ...p, caption } : p))
+              );
+              void updatePostInFirestore(postId, { caption });
+              notify("Post updated");
+            }}
+            onReportPost={(post, reason) =>
+              requireSignedIn(() => {
+                if (!currentAccount) return;
+                const newReport: ContentReport = {
+                  id: `rep-${Date.now()}`,
+                  reporterId: currentAccount.id,
+                  reporterName: currentAccount.name,
+                  targetType: "post",
+                  targetId: post.id,
+                  targetLabel: `${post.authorName}: ${(post.headline || post.caption).slice(0, 60)}`,
+                  reason,
+                  status: "open",
+                  createdAt: new Date().toISOString().slice(0, 10),
+                };
+                setReports((prev) => [newReport, ...prev]);
+                void submitReportToFirestore(newReport);
+                notify("Report submitted to SealMate Admins", "info");
+              })
+            }
             onCreatePost={(draft) =>
               requireSignedIn(() => {
                 const imgs = draft.imageUrls ?? [];
@@ -2339,6 +2443,21 @@ export function BuildLinkApp() {
             conversations={conversations}
             quotes={quotes}
             auditLogs={auditLogs}
+            reports={reports}
+            onResolveReport={(reportId, status) => {
+              setReports((prev) =>
+                prev.map((r) => (r.id === reportId ? { ...r, status } : r))
+              );
+              logAdminAction(
+                status === "resolved" ? "Resolved report" : "Dismissed report",
+                reportId,
+                "post"
+              );
+              notify(
+                status === "resolved" ? "Report resolved" : "Report dismissed",
+                "info"
+              );
+            }}
             onApproveAccount={handleApproveAccount}
             onToggleSuspendAccount={handleToggleSuspendAccount}
             onChangeAccountRole={handleChangeAccountRole}

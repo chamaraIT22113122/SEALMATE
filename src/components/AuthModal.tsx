@@ -36,7 +36,10 @@ import {
   isIdentifierTaken,
   isPhoneIdentifier,
 } from "@/lib/auth-store";
-import { loginWithFirebaseIdentifier } from "@/lib/firebase-sync";
+import {
+  loginWithFirebaseIdentifier,
+  registerFirebaseAccount,
+} from "@/lib/firebase-sync";
 import { cn } from "@/lib/utils";
 import { BrandLogo } from "./BrandLogo";
 import { ModalShell } from "./ui/ModalShell";
@@ -132,7 +135,7 @@ export function AuthModal({
     onSignIn(match);
   };
 
-  const handleSignUpSubmit = (e: React.FormEvent) => {
+  const handleSignUpSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     const rawContact = signupEmail.trim();
@@ -213,6 +216,12 @@ export function AuthModal({
         },
       ],
     };
+
+    const cloudResult = await registerFirebaseAccount(newAccount);
+    if (cloudResult.error) {
+      setError(cloudResult.error);
+      return;
+    }
 
     onRegister(
       newAccount,

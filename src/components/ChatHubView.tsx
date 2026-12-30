@@ -59,6 +59,7 @@ interface ChatHubViewProps {
     conversationId: string,
     visit: { date: string; timeSlot: string; address: string }
   ) => void;
+  onWhatsAppClick?: (companyId: string) => void;
 }
 
 export function ChatHubView({
@@ -74,6 +75,7 @@ export function ChatHubView({
   onCreateQuote,
   onUpdateQuoteStatus,
   onBookSiteVisit,
+  onWhatsAppClick,
 }: ChatHubViewProps) {
   const [mobileShowThread, setMobileShowThread] = useState(Boolean(activeConversationId));
   const [text, setText] = useState("");
@@ -230,6 +232,10 @@ export function ChatHubView({
                 {activeCompany.verified && (
                   <BadgeCheck className="h-4 w-4 shrink-0 text-emerald-600" />
                 )}
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 shrink-0">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                  Online
+                </span>
               </div>
               <p className="text-xs text-slate-500 truncate">
                 {activeService?.name} • {activeConv.areaSqFt}{" "}
@@ -241,10 +247,11 @@ export function ChatHubView({
           <a
             href={buildWhatsAppUrl(
               activeCompany.whatsappPhone,
-              `Hi ${activeCompany.name}, following up on my BuildLink project "${activeConv.projectTitle}" (${activeConv.areaSqFt} ${activeService?.unitLabel ?? "sq. ft."}).`
+              `Hi ${activeCompany.name}, following up on my SealMate project "${activeConv.projectTitle}" (${activeConv.areaSqFt} ${activeService?.unitLabel ?? "sq. ft."}).`
             )}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() => onWhatsAppClick?.(activeCompany.id)}
             className="shrink-0 inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
           >
             <ExternalLink className="h-3.5 w-3.5" />
@@ -268,8 +275,20 @@ export function ChatHubView({
                   isMine ? "ml-auto items-end" : "mr-auto items-start"
                 )}
               >
-                <span className="mb-1 px-1 text-[11px] font-medium text-slate-400">
-                  {msg.senderName} • {msg.timestamp}
+                <span className="mb-1 px-1 text-[11px] font-medium text-slate-400 flex items-center gap-1.5">
+                  <span>
+                    {msg.senderName} • {msg.timestamp}
+                  </span>
+                  {isMine && (
+                    <span
+                      className={cn(
+                        "text-[10px] font-bold",
+                        msg.read !== false ? "text-teal-600" : "text-slate-400"
+                      )}
+                    >
+                      {msg.read !== false ? "✓✓ Seen" : "✓ Sent"}
+                    </span>
+                  )}
                 </span>
 
                 <div

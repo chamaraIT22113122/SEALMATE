@@ -72,9 +72,44 @@ export function ContractorCrmView({
   const wonValue = quotes
     .filter((q) => q.status === "accepted")
     .reduce((sum, q) => sum + q.totalCost, 0);
+  const totalWhatsAppClicks = companies.reduce(
+    (sum, c) => sum + (c.whatsappClicks ?? 0),
+    0
+  );
+  const totalProfileViews = companies.reduce(
+    (sum, c) => sum + (c.profileViews ?? 0),
+    0
+  );
 
   return (
     <div className="space-y-6 pb-8">
+      {/* Pro Lead Analytics Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
+          <p className="text-[11px] font-semibold text-slate-500">Profile Views</p>
+          <p className="text-xl font-extrabold text-[#0c2d5c] mt-0.5 num-tabular">
+            {totalProfileViews}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
+          <p className="text-[11px] font-semibold text-slate-500">Direct Chat Leads</p>
+          <p className="text-xl font-extrabold text-teal-700 mt-0.5 num-tabular">
+            {conversations.length}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
+          <p className="text-[11px] font-semibold text-slate-500">WhatsApp Clicks</p>
+          <p className="text-xl font-extrabold text-emerald-700 mt-0.5 num-tabular">
+            {totalWhatsAppClicks}
+          </p>
+        </div>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs">
+          <p className="text-[11px] font-semibold text-slate-500">Won Quotes (LKR)</p>
+          <p className="text-xl font-extrabold text-slate-900 mt-0.5 num-tabular truncate">
+            {formatCurrency(wonValue)}
+          </p>
+        </div>
+      </div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">

@@ -56,6 +56,8 @@ export interface ConstructionCompany {
   coverColor: string;
   coverImageUrl?: string;
   logoUrl: string;
+  whatsappClicks?: number;
+  profileViews?: number;
   portfolio: PortfolioItem[];
 }
 
@@ -133,6 +135,7 @@ export interface ChatMessage {
   type: MessageType;
   body: string;
   timestamp: string;
+  read?: boolean;
   productIds?: string[];
   quoteId?: string;
   siteVisit?: {
@@ -199,6 +202,7 @@ export interface MaintenanceReminder {
 
 export interface SocialComment {
   id: string;
+  authorId?: string;
   authorName: string;
   authorRole: "homeowner" | "company";
   text: string;
@@ -272,6 +276,18 @@ export interface AdminAuditEntry {
   timestamp: string;
 }
 
+export interface ContentReport {
+  id: string;
+  reporterId: string;
+  reporterName: string;
+  targetType: "post" | "comment" | "user" | "company";
+  targetId: string;
+  targetLabel: string;
+  reason: string;
+  status: "open" | "resolved" | "dismissed";
+  createdAt: string;
+}
+
 export interface UserAccount {
   id: string;
   role: UserRole;
@@ -294,6 +310,8 @@ export interface UserAccount {
   defaultMaterialTier: ProductTier;
   companyId?: string;
   licenseNumber?: string;
+  cidaDocUrl?: string;
+  cidaDocName?: string;
   createdAt: string;
   notifications: AccountNotificationPrefs;
   sessions: AccountSession[];

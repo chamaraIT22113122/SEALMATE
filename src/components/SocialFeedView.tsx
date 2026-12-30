@@ -55,6 +55,8 @@ interface SocialFeedViewProps {
   onAddComment: (postId: string, text: string) => void;
   onDeleteComment?: (postId: string, commentId: string) => void;
   onDeletePost?: (postId: string) => void;
+  onEditPost?: (postId: string, caption: string) => void;
+  onReportPost?: (post: SocialPost, reason: string) => void;
   onCreatePost: (post: {
     headline?: string;
     caption: string;
@@ -94,6 +96,8 @@ export function SocialFeedView({
   onAddComment,
   onDeleteComment,
   onDeletePost,
+  onEditPost,
+  onReportPost,
   onCreatePost,
   onStartChat,
   onOpenCompany,
@@ -117,6 +121,10 @@ export function SocialFeedView({
   const [feedFilter, setFeedFilter] = useState<"all" | "company_showcase" | "homeowner_request">("all");
   const [expandedCommentsPostId, setExpandedCommentsPostId] = useState<string | null>(null);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [editingCaption, setEditingCaption] = useState("");
+  const [reportingPostId, setReportingPostId] = useState<string | null>(null);
+  const [reportReason, setReportReason] = useState("Spam or misleading listing");
 
   // Facebook-style Post Composer state
   const [composerOpen, setComposerOpen] = useState(false);
@@ -201,7 +209,7 @@ export function SocialFeedView({
   };
 
   const handleSharePost = async (post: SocialPost) => {
-    const postUrl = `${window.location.origin}/?post=${encodeURIComponent(post.id)}`;
+    const postUrl = `${window.location.origin}/post/${encodeURIComponent(post.id)}`;
     try {
       await navigator.clipboard.writeText(postUrl);
       onNotify?.("Direct post link copied to clipboard");
@@ -818,16 +826,48 @@ export function SocialFeedView({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    {role === "admin" && onDeletePost && (
-                      <button
-                        type="button"
-                        onClick={() => onDeletePost(post.id)}
-                        className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Remove Post
-                      </button>
-                    )}
+                    {onEditPost &&
+                      currentAccount &&
+                      post.authorId === currentAccount.id && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingPostId(post.id);
+                            setEditingCaption(post.caption);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition cursor-pointer"
+                        >
+                          Edit
+                        </button>
+                      )}
+                    {onDeletePost &&
+                      (role === "admin" ||
+                        (currentAccount && post.authorId === currentAccount.id)) && (
+                        <button
+                          type="button"
+                          onClick={() => onDeletePost(post.id)}
+                          className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 transition cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          {role === "admin" ? "Remove Post" : "Delete"}
+                        </button>
+                      )}
+                    {onReportPost &&
+                      currentAccount &&
+                      post.authorId !== currentAccount.id &&
+                      role !== "admin" && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReportingPostId(
+                              reportingPostId === post.id ? null : post.id
+                            )
+                          }
+                          className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-500 hover:border-amber-300 hover:text-amber-700 transition cursor-pointer"
+                        >
+                          Report
+                        </button>
+                      )}
                     {linkedCompany && (
                       <button
                         type="button"
@@ -840,6 +880,91 @@ export function SocialFeedView({
                     )}
                   </div>
                 </div>
+
+                {/* Inline Owner Edit Post Drawer */}
+                {editingPostId === post.id && onEditPost && (
+                  <div className="border-t border-slate-100 bg-teal-50/40 px-4 sm:px-5 py-3.5 space-y-2.5">
+                    <label className="block text-xs font-bold text-slate-800">
+                      Edit your post caption
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={editingCaption}
+                      onChange={(e) => setEditingCaption(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
+                    />
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingPostId(null)}
+                        className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!editingCaption.trim()) return;
+                          onEditPost(post.id, editingCaption.trim());
+                          setEditingPostId(null);
+                        }}
+                        className="rounded-full bg-teal-700 px-4 py-1.5 text-xs font-bold text-white hover:bg-teal-800 cursor-pointer"
+                      >
+                        Save Edit
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Inline Report Post Drawer */}
+                {reportingPostId === post.id && onReportPost && (
+                  <div className="border-t border-amber-100 bg-amber-50/60 px-4 sm:px-5 py-3.5 space-y-2.5">
+                    <p className="text-xs font-extrabold text-amber-900">
+                      Report this post to SealMate Admins
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[
+                        "Spam or misleading listing",
+                        "Fake CIDA / license claim",
+                        "Inappropriate content",
+                        "Scam or abusive pricing",
+                      ].map((reason) => (
+                        <button
+                          key={reason}
+                          type="button"
+                          onClick={() => setReportReason(reason)}
+                          className={cn(
+                            "rounded-full px-3 py-1 text-[11px] font-bold border transition cursor-pointer",
+                            reportReason === reason
+                              ? "border-amber-600 bg-amber-600 text-white"
+                              : "border-amber-200 bg-white text-amber-900 hover:bg-amber-100"
+                          )}
+                        >
+                          {reason}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setReportingPostId(null)}
+                        className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-bold text-slate-600 cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onReportPost(post, reportReason);
+                          setReportingPostId(null);
+                        }}
+                        className="rounded-full bg-amber-600 px-3.5 py-1 text-[11px] font-bold text-white hover:bg-amber-700 cursor-pointer"
+                      >
+                        Submit Report
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Inline Social Comments Drawer */}
                 {showComments && (

@@ -29,7 +29,7 @@ import {
   isPhoneIdentifier,
   writeStoredWorkspace,
 } from "@/lib/auth-store";
-import { syncFirebaseSignIn } from "@/lib/firebase-sync";
+import { registerFirebaseAccount } from "@/lib/firebase-sync";
 import type { Language } from "@/lib/i18n";
 import type {
   ConstructionCompany,
@@ -218,7 +218,12 @@ export default function RegisterPage() {
     }
 
     setSubmitting(true);
-    await syncFirebaseSignIn(newAccount);
+    const cloudResult = await registerFirebaseAccount(newAccount);
+    if (cloudResult.error) {
+      setSubmitting(false);
+      setError(cloudResult.error);
+      return;
+    }
     writeStoredWorkspace({
       accounts: nextAccounts,
       activeAccountId: newAccount.id,
