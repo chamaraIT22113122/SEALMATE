@@ -26,12 +26,17 @@ import { AuthLayoutShell } from "@/components/auth/AuthLayoutShell";
 function ResetPasswordInner() {
   const searchParams = useSearchParams();
   const oobCode = searchParams.get("oobCode") ?? "";
+  const isPreview = searchParams.get("preview") === "1";
 
   const [language, setLanguage] = useState<Language>("en");
-  const [verifying, setVerifying] = useState(Boolean(oobCode));
-  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(Boolean(oobCode) && !isPreview);
+  const [verifiedEmail, setVerifiedEmail] = useState<string | null>(
+    isPreview ? "user@sealmate.lk" : null
+  );
   const [invalidReason, setInvalidReason] = useState<string | null>(
-    oobCode ? null : "Missing or expired password reset link. Please request a fresh link."
+    oobCode || isPreview
+      ? null
+      : "Missing or expired password reset link. Please request a fresh link."
   );
 
   const [newPassword, setNewPassword] = useState("");
@@ -94,6 +99,13 @@ function ResetPasswordInner() {
       return;
     }
     setSubmitting(true);
+    if (isPreview) {
+      window.setTimeout(() => {
+        setSubmitting(false);
+        setCompleted(true);
+      }, 450);
+      return;
+    }
     const res = await confirmFirebasePasswordReset(oobCode, newPassword);
     setSubmitting(false);
     if (res.ok) {
