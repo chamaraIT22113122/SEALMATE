@@ -53,6 +53,7 @@ interface SocialFeedViewProps {
   onToggleLike: (postId: string) => void;
   onToggleSave: (postId: string) => void;
   onAddComment: (postId: string, text: string) => void;
+  onReplyComment?: (postId: string, commentId: string, text: string) => void;
   onDeleteComment?: (postId: string, commentId: string) => void;
   onDeletePost?: (postId: string) => void;
   onEditPost?: (postId: string, caption: string) => void;
@@ -94,6 +95,7 @@ export function SocialFeedView({
   onToggleLike,
   onToggleSave,
   onAddComment,
+  onReplyComment,
   onDeleteComment,
   onDeletePost,
   onEditPost,
@@ -121,6 +123,8 @@ export function SocialFeedView({
   const [feedFilter, setFeedFilter] = useState<"all" | "company_showcase" | "homeowner_request">("all");
   const [expandedCommentsPostId, setExpandedCommentsPostId] = useState<string | null>(null);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const [replyingToCommentId, setReplyingToCommentId] = useState<string | null>(null);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
   const [editingPostId, setEditingPostId] = useState<string | null>(null);
   const [editingCaption, setEditingCaption] = useState("");
   const [reportingPostId, setReportingPostId] = useState<string | null>(null);
@@ -1007,6 +1011,94 @@ export function SocialFeedView({
                               </div>
                             </div>
                             <p className="mt-1 text-slate-700">{cm.text}</p>
+
+                            {/* Reply Trigger */}
+                            <div className="mt-1.5 flex items-center gap-3">
+                              {onReplyComment && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setReplyingToCommentId(
+                                      replyingToCommentId === cm.id ? null : cm.id
+                                    )
+                                  }
+                                  className="text-[11px] font-bold text-teal-700 hover:underline cursor-pointer"
+                                >
+                                  {replyingToCommentId === cm.id ? "Cancel" : "Reply"}
+                                </button>
+                              )}
+                              {cm.replies && cm.replies.length > 0 && (
+                                <span className="text-[10px] font-semibold text-slate-400">
+                                  {cm.replies.length}{" "}
+                                  {cm.replies.length === 1 ? "reply" : "replies"}
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Threaded Replies */}
+                            {cm.replies && cm.replies.length > 0 && (
+                              <div className="mt-2.5 ml-2.5 pl-3 border-l-2 border-teal-200/80 space-y-2">
+                                {cm.replies.map((rep) => (
+                                  <div
+                                    key={rep.id}
+                                    className="rounded-xl bg-slate-50/90 px-3 py-2 text-xs border border-slate-100"
+                                  >
+                                    <div className="flex items-center justify-between gap-2">
+                                      <span className="font-bold text-slate-900">
+                                        {rep.authorName}
+                                        {rep.authorRole === "company" && (
+                                          <span className="ml-1.5 rounded-full bg-sky-50 px-1.5 py-0.5 text-[9px] font-bold text-sky-700">
+                                            Pro
+                                          </span>
+                                        )}
+                                      </span>
+                                      <span className="text-[10px] text-slate-400">
+                                        {rep.timeAgo}
+                                      </span>
+                                    </div>
+                                    <p className="mt-0.5 text-slate-700">{rep.text}</p>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Inline Reply Composer */}
+                            {replyingToCommentId === cm.id && onReplyComment && (
+                              <form
+                                className="mt-2.5 flex gap-1.5"
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  const val = (replyDrafts[cm.id] ?? "").trim();
+                                  if (!val) return;
+                                  onReplyComment(post.id, cm.id, val);
+                                  setReplyDrafts((prev) => ({
+                                    ...prev,
+                                    [cm.id]: "",
+                                  }));
+                                  setReplyingToCommentId(null);
+                                }}
+                              >
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={replyDrafts[cm.id] ?? ""}
+                                  onChange={(e) =>
+                                    setReplyDrafts((prev) => ({
+                                      ...prev,
+                                      [cm.id]: e.target.value,
+                                    }))
+                                  }
+                                  placeholder={`Reply to ${cm.authorName}…`}
+                                  className="flex-1 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none"
+                                />
+                                <button
+                                  type="submit"
+                                  className="rounded-full bg-teal-700 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-teal-800 transition cursor-pointer"
+                                >
+                                  Reply
+                                </button>
+                              </form>
+                            )}
                           </div>
                         ))}
                       </div>

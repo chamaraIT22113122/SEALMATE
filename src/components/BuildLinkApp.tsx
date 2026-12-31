@@ -2126,6 +2126,42 @@ export function BuildLinkApp() {
                 );
               })
             }
+            onReplyComment={(postId, commentId, text) =>
+              requireSignedIn(() => {
+                const newReply = {
+                  id: `rep-${Date.now()}`,
+                  authorId: currentAccount?.id,
+                  authorName: currentAccount?.name ?? "User",
+                  authorRole:
+                    role === "company" ? ("company" as const) : ("homeowner" as const),
+                  text,
+                  timeAgo: "Just now",
+                };
+                setPosts((prev) =>
+                  prev.map((p) =>
+                    p.id === postId
+                      ? {
+                          ...p,
+                          comments: p.comments.map((cm) =>
+                            cm.id === commentId
+                              ? {
+                                  ...cm,
+                                  replies: [...(cm.replies ?? []), newReply],
+                                }
+                              : cm
+                          ),
+                        }
+                      : p
+                  )
+                );
+                void addCommentToPostInFirestore(postId, newReply);
+                pushNotification(
+                  "Reply posted",
+                  `You replied: "${text.slice(0, 60)}"`,
+                  "social"
+                );
+              })
+            }
             onDeleteComment={(postId, commentId) => {
               handleRemoveComment(postId, commentId);
               void deleteCommentFromPostInFirestore(postId, commentId);

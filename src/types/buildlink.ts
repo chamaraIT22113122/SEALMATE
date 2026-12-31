@@ -207,6 +207,7 @@ export interface SocialComment {
   authorRole: "homeowner" | "company";
   text: string;
   timeAgo: string;
+  replies?: SocialComment[];
 }
 
 export interface SocialPost {
