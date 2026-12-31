@@ -524,8 +524,14 @@ export function BuildLinkApp() {
             );
           }
           if (Array.isArray(data.products)) {
-            const restoredProds = (data.products as ConstructionProduct[]).map((p) =>
-              p.id.startsWith("prd-mk-") ? { ...p, supplierName: "Megakem" } : p
+            const mkCatalogById = new Map(
+              PRODUCTS.filter((p) => p.id.startsWith("prd-mk-")).map((p) => [
+                p.id,
+                p,
+              ])
+            );
+            const restoredProds = (data.products as ConstructionProduct[]).map(
+              (p) => mkCatalogById.get(p.id) ?? p
             );
             const existingIds = new Set(restoredProds.map((p) => p.id));
             const missingMkProds = PRODUCTS.filter(
