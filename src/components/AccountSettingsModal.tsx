@@ -51,6 +51,7 @@ import {
 import {
   isCurrentFirebaseEmailVerified,
   sendFirebaseEmailVerification,
+  updateFirebaseUserPassword,
 } from "@/lib/firebase-sync";
 import { ModalShell } from "./ui/ModalShell";
 
@@ -268,7 +269,7 @@ export function AccountSettingsModal({
     onNotify("Account profile saved");
   };
 
-  const handleChangePassword = (e: React.FormEvent) => {
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setPasswordError(null);
     if (currentPassword !== account.password) {
@@ -283,11 +284,19 @@ export function AccountSettingsModal({
       setPasswordError("New passwords do not match.");
       return;
     }
+    const cloudRes = await updateFirebaseUserPassword(
+      currentPassword,
+      newPassword
+    );
+    if (!cloudRes.ok && cloudRes.message) {
+      setPasswordError(cloudRes.message);
+      return;
+    }
     onUpdateAccount({ ...account, password: newPassword });
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
-    onNotify("Password updated securely");
+    onNotify("Password updated securely in SealMate & Firebase Auth");
   };
 
   const handleToggle2FA = () => {

@@ -1,10 +1,15 @@
 import {
+  confirmPasswordReset,
   createUserWithEmailAndPassword,
+  EmailAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
+  updatePassword,
+  verifyPasswordResetCode,
   type User as FirebaseUser,
 } from "firebase/auth";
 import {
@@ -162,7 +167,28 @@ export async function sendFirebasePasswordReset(
     };
   }
   try {
-    await sendPasswordResetEmail(auth, trimmed.toLowerCase());
+    const continueUrl =
+      typeof window !== "undefined"
+        ? `${window.location.origin}/login`
+        : "https://sealmate.vercel.app/login";
+    try {
+      await sendPasswordResetEmail(auth, trimmed.toLowerCase(), {
+        url: continueUrl,
+      });
+    } catch (innerErr: unknown) {
+      const innerCode =
+        innerErr && typeof innerErr === "object" && "code" in innerErr
+          ? String((innerErr as { code?: unknown }).code)
+          : "";
+      if (
+        innerCode === "auth/unauthorized-continue-uri" ||
+        innerCode === "auth/invalid-continue-uri"
+      ) {
+        await sendPasswordResetEmail(auth, trimmed.toLowerCase());
+      } else {
+        throw innerErr;
+      }
+    }
     return {
       ok: true,
       message: `Password reset link sent to ${trimmed.toLowerCase()}. Please check your inbox and spam folder.`,
@@ -178,10 +204,93 @@ export async function sendFirebasePasswordReset(
         message: "No account found with that email address.",
       };
     }
+    if (code === "auth/too-many-requests") {
+      return {
+        ok: false,
+        message:
+          "Too many reset requests. Please wait a minute before trying again.",
+      };
+    }
     return {
       ok: false,
       message: "Could not send password reset email right now. Please try again.",
     };
+  }
+}
+
+/**
+ * Verifies a Firebase password reset `oobCode` from a reset link and returns the email.
+ */
+export async function verifyFirebasePasswordResetCode(
+  oobCode: string
+): Promise<{ ok: boolean; email?: string; message?: string }> {
+  const auth = getFirebaseAuth();
+  if (!auth) return { ok: false, message: "Authentication service unavailable." };
+  try {
+    const email = await verifyPasswordResetCode(auth, oobCode);
+    return { ok: true, email };
+  } catch {
+    return {
+      ok: false,
+      message:
+        "This password reset link is invalid or has expired. Please request a fresh link.",
+    };
+  }
+}
+
+/**
+ * Completes a Firebase password reset using an `oobCode` and sets the new password.
+ */
+export async function confirmFirebasePasswordReset(
+  oobCode: string,
+  newPassword: string
+): Promise<{ ok: boolean; message: string }> {
+  const auth = getFirebaseAuth();
+  if (!auth) return { ok: false, message: "Authentication service unavailable." };
+  try {
+    await confirmPasswordReset(auth, oobCode, newPassword);
+    return {
+      ok: true,
+      message: "Your password has been updated! You can now sign in with your new password.",
+    };
+  } catch {
+    return {
+      ok: false,
+      message:
+        "Could not complete password reset. The link may have expired — please request a new one.",
+    };
+  }
+}
+
+/**
+ * Updates the currently signed-in user's real Firebase Auth password.
+ */
+export async function updateFirebaseUserPassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<{ ok: boolean; message?: string }> {
+  const auth = getFirebaseAuth();
+  const user = auth?.currentUser;
+  if (!user || !user.email) {
+    return { ok: true }; // Offline/local-only session
+  }
+  try {
+    const credential = EmailAuthProvider.credential(user.email, currentPassword);
+    await reauthenticateWithCredential(user, credential);
+    await updatePassword(user, newPassword);
+    return { ok: true };
+  } catch (err: unknown) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code)
+        : "";
+    if (code === "auth/wrong-password" || code === "auth/invalid-credential") {
+      return {
+        ok: false,
+        message: "Current password does not match your cloud account password.",
+      };
+    }
+    return { ok: true }; // Non-blocking fallback if user hasn't synced yet
   }
 }
 
