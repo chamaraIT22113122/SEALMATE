@@ -471,21 +471,64 @@ export function BuildLinkApp() {
             data.language === "ta"
           )
             setLanguage(data.language);
-          if (Array.isArray(data.accounts) && data.accounts.length > 0)
-            setAccounts(data.accounts as UserAccount[]);
+          if (Array.isArray(data.accounts) && data.accounts.length > 0) {
+            const restoredAccs = data.accounts as UserAccount[];
+            const hasMegakemAcc = restoredAccs.some(
+              (a) => a.id === "acc-company-megakem"
+            );
+            const megakemSeed = INITIAL_ACCOUNTS.find(
+              (a) => a.id === "acc-company-megakem"
+            );
+            setAccounts(
+              !hasMegakemAcc && megakemSeed
+                ? [megakemSeed, ...restoredAccs]
+                : restoredAccs
+            );
+          }
           if (
             data.activeAccountId === null ||
             typeof data.activeAccountId === "string"
           ) {
             setActiveAccountId(data.activeAccountId);
           }
-          if (Array.isArray(data.posts)) setPosts(data.posts as SocialPost[]);
+          if (Array.isArray(data.posts)) {
+            const restoredPosts = data.posts as SocialPost[];
+            const hasMegakemPost = restoredPosts.some(
+              (p) => p.id === "post-megakem-1"
+            );
+            const mkPost = INITIAL_SOCIAL_POSTS.find(
+              (p) => p.id === "post-megakem-1"
+            );
+            setPosts(
+              !hasMegakemPost && mkPost
+                ? [mkPost, ...restoredPosts]
+                : restoredPosts
+            );
+          }
           if (Array.isArray(data.followedCompanyIds))
             setFollowedCompanyIds(data.followedCompanyIds as string[]);
-          if (Array.isArray(data.companies))
-            setCompanies(data.companies as ConstructionCompany[]);
-          if (Array.isArray(data.products))
-            setProducts(data.products as ConstructionProduct[]);
+          if (Array.isArray(data.companies)) {
+            const restoredCmps = data.companies as ConstructionCompany[];
+            const hasMegakemCmp = restoredCmps.some(
+              (c) => c.id === "cmp-megakem"
+            );
+            const mkCmp = COMPANIES.find((c) => c.id === "cmp-megakem");
+            setCompanies(
+              !hasMegakemCmp && mkCmp ? [mkCmp, ...restoredCmps] : restoredCmps
+            );
+          }
+          if (Array.isArray(data.products)) {
+            const restoredProds = data.products as ConstructionProduct[];
+            const existingIds = new Set(restoredProds.map((p) => p.id));
+            const missingMkProds = PRODUCTS.filter(
+              (p) => p.id.startsWith("prd-mk-") && !existingIds.has(p.id)
+            );
+            setProducts(
+              missingMkProds.length > 0
+                ? [...missingMkProds, ...restoredProds]
+                : restoredProds
+            );
+          }
           if (Array.isArray(data.conversations)) {
             const restoredConvs = data.conversations as Conversation[];
             setConversations(restoredConvs);
