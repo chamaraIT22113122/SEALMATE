@@ -230,9 +230,9 @@ export function SocialFeedView({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 pb-8">
       {/* Main Social Feed Column */}
-      <div className="lg:col-span-8 space-y-5">
+      <div className="lg:col-span-8 space-y-3 sm:space-y-5">
         {/* Service Stories Strip (Centered) */}
-        <section className="glass-card rounded-3xl border border-white/70 p-3.5 sm:p-4 shadow-sm">
+        <section className="-mx-3.5 sm:mx-0 glass-card rounded-none sm:rounded-3xl border-y sm:border border-slate-200/75 sm:border-white/70 px-3.5 py-3 sm:p-4 shadow-2xs sm:shadow-sm">
           <div className="flex items-center justify-start sm:justify-center gap-4 sm:gap-5 overflow-x-auto no-scrollbar py-0.5">
             <button
               type="button"
@@ -341,7 +341,7 @@ export function SocialFeedView({
 
         {/* Verified Pro Stories Strip */}
         {onOpenStory && companies.length > 0 && (
-          <section className="glass-card rounded-3xl border border-white/70 p-3.5 shadow-xs space-y-2">
+          <section className="-mx-3.5 sm:mx-0 bg-white sm:glass-card rounded-none sm:rounded-3xl border-y sm:border border-slate-200/75 sm:border-white/70 px-3.5 py-3 sm:p-3.5 shadow-2xs sm:shadow-xs space-y-2">
             <div className="flex items-center justify-between px-1">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
                 <Play className="h-3 w-3 text-amber-500 fill-amber-500" />
@@ -395,7 +395,7 @@ export function SocialFeedView({
         )}
 
         {/* Facebook-Style "What's on your mind?" Post Composer */}
-        <section className="premium-surface rounded-3xl p-4 space-y-3">
+        <section className="-mx-3.5 sm:mx-0 bg-white sm:premium-surface rounded-none sm:rounded-3xl border-y sm:border border-slate-200/80 px-3.5 py-3.5 sm:p-4 space-y-3 shadow-2xs">
           <form
             className="space-y-3"
             onSubmit={(e) => {
@@ -572,7 +572,7 @@ export function SocialFeedView({
         </section>
 
         {/* Social Feed Cards */}
-        <div className="space-y-5">
+        <div className="space-y-3 sm:space-y-5">
           {filteredPosts.map((post) => {
             const linkedCompany = post.companyId
               ? companies.find((c) => c.id === post.companyId)
@@ -593,10 +593,10 @@ export function SocialFeedView({
                 id={`post-${post.id}`}
                 key={post.id}
                 className={cn(
-                  "glass-card overflow-hidden rounded-3xl border shadow-sm hover:shadow-md transition",
+                  "-mx-3.5 sm:mx-0 bg-white sm:glass-card overflow-hidden rounded-none sm:rounded-3xl border-y sm:border shadow-2xs sm:shadow-sm hover:shadow-md transition",
                   isHighlighted
                     ? "border-teal-500 ring-2 ring-teal-500/40 shadow-md"
-                    : "border-white/80"
+                    : "border-slate-200/80 sm:border-white/80"
                 )}
               >
                 {isHighlighted && (
@@ -767,16 +767,16 @@ export function SocialFeedView({
                   );
                 })()}
 
-                {/* Social Action Bar */}
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 sm:px-5 py-3">
-                  <div className="flex items-center gap-3 sm:gap-4">
+                {/* Social Action Bar (Facebook-style touch targets) */}
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-3 sm:px-5 py-2 sm:py-2.5">
+                  <div className="flex items-center gap-1 sm:gap-2">
                     <button
                       type="button"
                       onClick={() => onToggleLike(post.id)}
                       className={cn(
-                        "inline-flex items-center gap-1.5 text-xs font-bold transition cursor-pointer",
+                        "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold transition hover:bg-slate-100 cursor-pointer",
                         post.likedByMe
-                          ? "text-rose-500 scale-105"
+                          ? "text-rose-500"
                           : "text-slate-600 hover:text-rose-500"
                       )}
                     >
@@ -794,7 +794,7 @@ export function SocialFeedView({
                       onClick={() =>
                         setExpandedCommentsPostId(showComments ? null : post.id)
                       }
-                      className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-sky-600 transition cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-sky-600 transition cursor-pointer"
                     >
                       <MessageCircle className="h-5 w-5" />
                       <span>{post.comments.length}</span>
@@ -803,8 +803,9 @@ export function SocialFeedView({
                     <button
                       type="button"
                       onClick={() => onToggleSave(post.id)}
+                      aria-label="Save post"
                       className={cn(
-                        "inline-flex items-center gap-1 text-xs font-bold transition cursor-pointer",
+                        "inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-bold transition hover:bg-slate-100 cursor-pointer",
                         post.savedByMe
                           ? "text-violet-600"
                           : "text-slate-600 hover:text-violet-600"
@@ -822,7 +823,7 @@ export function SocialFeedView({
                       type="button"
                       onClick={() => void handleSharePost(post)}
                       aria-label="Share post"
-                      className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-teal-700 transition cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-xl px-2.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-teal-700 transition cursor-pointer"
                     >
                       <Share2 className="h-4 w-4" />
                       <span className="hidden sm:inline">Share</span>

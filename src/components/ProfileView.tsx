@@ -217,13 +217,13 @@ export function ProfileView({
   ];
 
   return (
-    <div className="space-y-5 pb-10">
+    <div className="space-y-4 sm:space-y-5 pb-10">
       {/* Facebook-Style Profile Header Card */}
-      <section className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
+      <section className="-mx-3.5 sm:mx-0 overflow-hidden rounded-none sm:rounded-3xl border-y sm:border border-slate-200/90 bg-white shadow-sm">
         {/* Cover Banner */}
         <div
           className={cn(
-            "relative h-44 sm:h-56 w-full bg-gradient-to-br overflow-hidden",
+            "relative h-36 sm:h-56 w-full bg-gradient-to-br overflow-hidden",
             linkedCompany?.coverColor ?? "from-[#0c2d5c] via-teal-800 to-slate-900"
           )}
         >

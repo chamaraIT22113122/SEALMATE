@@ -64,10 +64,14 @@ export function ModalShell({
         ref={panelRef}
         tabIndex={-1}
         className={cn(
-          "animate-modal-panel w-full max-h-[92vh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/10 focus:outline-none",
+          "animate-modal-panel w-full max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-3xl bg-white pb-safe shadow-2xl ring-1 ring-slate-900/10 focus:outline-none",
           maxWidthClass
         )}
       >
+        {/* Native-style mobile drag handle */}
+        <div className="sm:hidden sticky top-0 z-20 flex justify-center bg-white/95 pt-2.5 pb-1 backdrop-blur-xs">
+          <span className="h-1 w-10 rounded-full bg-slate-300" />
+        </div>
         {children}
       </div>
     </div>

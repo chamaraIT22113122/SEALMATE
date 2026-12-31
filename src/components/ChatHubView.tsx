@@ -135,7 +135,7 @@ export function ChatHubView({
   };
 
   return (
-    <div className="relative flex h-[calc(100vh-8.5rem)] md:h-[calc(100vh-5.5rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <div className="relative -mx-3.5 sm:mx-0 flex h-[calc(100dvh-10.25rem)] md:h-[calc(100dvh-7.25rem)] overflow-hidden rounded-none sm:rounded-2xl border-y sm:border border-slate-200 bg-white shadow-sm">
       {/* Left Pane: Conversation List */}
       <aside
         className={cn(

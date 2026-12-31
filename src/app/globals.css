@@ -197,15 +197,23 @@ body {
   outline-offset: 2px;
 }
 
-/* Mobile safe-area & horizontal overflow guard */
+/* Mobile safe-area, smooth touch & horizontal overflow guard */
 html,
 body {
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
 }
 
+@media (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 .pb-safe {
-  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.4rem, env(safe-area-inset-bottom));
 }
 
 /* Respect reduced motion preferences */
