@@ -476,15 +476,15 @@ export function BuildLinkApp() {
             const restoredAccs = (data.accounts as UserAccount[]).map((a) =>
               a.id === "acc-company-megakem" ? { ...a, name: "Megakem" } : a
             );
-            const hasMegakemAcc = restoredAccs.some(
-              (a) => a.id === "acc-company-megakem"
-            );
-            const megakemSeed = INITIAL_ACCOUNTS.find(
-              (a) => a.id === "acc-company-megakem"
+            const existingAccIds = new Set(restoredAccs.map((a) => a.id));
+            const missingSeedAccs = INITIAL_ACCOUNTS.filter(
+              (a) =>
+                (a.id === "acc-company-megakem" || a.id.startsWith("acc-imp-")) &&
+                !existingAccIds.has(a.id)
             );
             setAccounts(
-              !hasMegakemAcc && megakemSeed
-                ? [megakemSeed, ...restoredAccs]
+              missingSeedAccs.length > 0
+                ? [...restoredAccs, ...missingSeedAccs]
                 : restoredAccs
             );
           }
@@ -516,12 +516,16 @@ export function BuildLinkApp() {
             const restoredCmps = (data.companies as ConstructionCompany[]).map((c) =>
               c.id === "cmp-megakem" ? { ...c, name: "Megakem" } : c
             );
-            const hasMegakemCmp = restoredCmps.some(
-              (c) => c.id === "cmp-megakem"
+            const existingCmpIds = new Set(restoredCmps.map((c) => c.id));
+            const missingSeedCmps = COMPANIES.filter(
+              (c) =>
+                (c.id === "cmp-megakem" || c.id.startsWith("cmp-imp-")) &&
+                !existingCmpIds.has(c.id)
             );
-            const mkCmp = COMPANIES.find((c) => c.id === "cmp-megakem");
             setCompanies(
-              !hasMegakemCmp && mkCmp ? [mkCmp, ...restoredCmps] : restoredCmps
+              missingSeedCmps.length > 0
+                ? [...restoredCmps, ...missingSeedCmps]
+                : restoredCmps
             );
           }
           const restoredDeletedProductIds = Array.isArray(data.deletedProductIds)

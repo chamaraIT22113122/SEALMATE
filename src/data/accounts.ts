@@ -1,4 +1,5 @@
 import type { UserAccount, UserRole } from "@/types/buildlink";
+import { IMPORTED_COMPANY_ACCOUNTS } from "./imported-companies";
 
 export const AVATAR_GRADIENTS = [
   "from-teal-600 to-emerald-600",
@@ -155,6 +156,7 @@ export const INITIAL_ACCOUNTS: UserAccount[] = [
     ],
     isSystemDemo: true,
   },
+  ...IMPORTED_COMPANY_ACCOUNTS,
 ];
 
 export function computeInitials(name: string): string {

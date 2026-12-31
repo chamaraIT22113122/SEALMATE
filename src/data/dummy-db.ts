@@ -9,6 +9,7 @@ import type {
   SocialPost,
   VerifiedReview,
 } from "@/types/buildlink";
+import { IMPORTED_COMPANIES } from "./imported-companies";
 
 export const SERVICES: ServiceCategory[] = [
   {
@@ -1345,6 +1346,7 @@ export const COMPANIES: ConstructionCompany[] = [
       },
     ],
   },
+  ...IMPORTED_COMPANIES,
 ];
 
 export const INITIAL_SOCIAL_POSTS: SocialPost[] = [
