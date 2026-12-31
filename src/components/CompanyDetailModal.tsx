@@ -127,10 +127,21 @@ export function CompanyDetailModal({
     [services, company.serviceIds]
   );
 
-  const companyProducts = useMemo(
-    () => products.filter((p) => company.serviceIds.includes(p.serviceId)),
-    [products, company.serviceIds]
-  );
+  const companyProducts = useMemo(() => {
+    const ownProducts = products.filter(
+      (p) =>
+        p.supplierName.toLowerCase() === company.name.toLowerCase() ||
+        (company.id === "cmp-megakem" && p.id.startsWith("prd-mk-"))
+    );
+    if (ownProducts.length > 0) {
+      return ownProducts;
+    }
+    return products.filter(
+      (p) =>
+        company.serviceIds.includes(p.serviceId) &&
+        !p.id.startsWith("prd-mk-")
+    );
+  }, [products, company.id, company.name, company.serviceIds]);
 
   const filteredProducts = useMemo(
     () =>
