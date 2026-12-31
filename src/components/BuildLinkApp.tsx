@@ -2815,6 +2815,9 @@ export function BuildLinkApp() {
           />
         )}
         </div>
+        <p className="lg:hidden mt-6 text-center text-[10px] font-medium text-slate-400">
+          Developed by Eflash
+        </p>
       </main>
 
       {/* Production Status & Trust Footer (Desktop) */}
@@ -2829,6 +2832,9 @@ export function BuildLinkApp() {
             <span className="inline-flex items-center gap-1.5">
               <ShieldCheck className="h-3.5 w-3.5 text-teal-700" />
               {t.footerTagline}
+            </span>
+            <span className="text-[10px] font-medium text-slate-400">
+              · Developed by Eflash
             </span>
           </div>
           <div className="flex items-center gap-3">

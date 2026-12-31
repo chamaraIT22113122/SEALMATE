@@ -94,7 +94,7 @@ export default function ForgotPasswordPage() {
           ? "ඔබේ SealMate ගිණුමට නැවත පිවිසීමට ආරක්ෂිත සබැඳියක් ලබාගන්න."
           : isTa
             ? "உங்கள் SealMate கணக்கிற்கான பாதுகாப்பான மீட்பு இணைப்பைப் பெறுங்கள்."
-            : "Recover access to your SealMate account in seconds with encrypted Firebase verification."
+            : "Recover access to your SealMate account in seconds with encrypted verification."
       }
     >
       <div className="premium-surface rounded-3xl p-5 sm:p-6 space-y-5 shadow-xl shadow-slate-900/5 border border-slate-200/80">
@@ -201,7 +201,7 @@ export default function ForgotPasswordPage() {
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3.5 text-left text-[11px] text-slate-600 space-y-1.5">
               <p className="font-bold text-slate-800">Next steps:</p>
-              <p>1. Open the email from <strong>SealMate / Firebase Auth</strong> (check Spam/Promotions if not in Inbox).</p>
+              <p>1. Open the email from <strong>SealMate</strong> (check Spam/Promotions if not in Inbox).</p>
               <p>2. Click the secure password reset link to choose your new password.</p>
               <p>3. Return here and sign in with your new password.</p>
             </div>
@@ -271,7 +271,7 @@ export default function ForgotPasswordPage() {
             <div className="flex items-start gap-2.5 rounded-2xl border border-teal-100 bg-teal-50/60 p-3 text-[11px] text-slate-700">
               <ShieldCheck className="h-4 w-4 text-teal-700 shrink-0 mt-0.5" />
               <span>
-                Protected by <strong>Firebase Authentication</strong>. We&apos;ll email a
+                Protected by <strong>SealMate Security</strong>. We&apos;ll email a
                 one-time encrypted link that lets you set a brand-new password securely.
               </span>
             </div>

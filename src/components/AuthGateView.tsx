@@ -350,6 +350,9 @@ export function AuthGateView({
             <span className="text-slate-400">SealMate © 2026</span>
           </div>
         </div>
+        <p className="mt-2 text-center text-[10px] font-medium text-slate-400">
+          Developed by Eflash
+        </p>
       </footer>
     </div>
   );

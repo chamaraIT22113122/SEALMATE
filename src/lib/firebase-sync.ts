@@ -167,6 +167,36 @@ export async function sendFirebasePasswordReset(
     };
   }
   try {
+    // 1. Prefer branded SealMate HTML email API route (links straight to /reset-password)
+    if (typeof window !== "undefined") {
+      try {
+        const apiRes = await fetch("/api/auth/send-reset", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: trimmed.toLowerCase() }),
+        });
+        const data = (await apiRes.json()) as {
+          ok?: boolean;
+          fallback?: boolean;
+          message?: string;
+        };
+        if (data.ok) {
+          return {
+            ok: true,
+            message:
+              data.message ??
+              `Password reset link sent to ${trimmed.toLowerCase()}. Please check your inbox and spam folder.`,
+          };
+        }
+        if (!data.fallback && data.message) {
+          return { ok: false, message: data.message };
+        }
+      } catch {
+        // Fall through to standard reset email
+      }
+    }
+
+    // 2. Fallback to standard reset email
     const continueUrl =
       typeof window !== "undefined"
         ? `${window.location.origin}/login`

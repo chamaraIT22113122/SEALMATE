@@ -296,7 +296,7 @@ export function AccountSettingsModal({
     setCurrentPassword("");
     setNewPassword("");
     setConfirmPassword("");
-    onNotify("Password updated securely in SealMate & Firebase Auth");
+    onNotify("Password updated securely");
   };
 
   const handleToggle2FA = () => {
@@ -926,7 +926,7 @@ export function AccountSettingsModal({
                       </h3>
                       <p className="text-[11px] text-slate-500 mt-0.5">
                         {emailVerified
-                          ? "Your email address is verified with Firebase Authentication."
+                          ? "Your email address is verified."
                           : "Verify your email address to strengthen account recovery and trust."}
                       </p>
                     </div>

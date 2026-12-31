@@ -194,8 +194,9 @@ export function AuthLayoutShell({
           {children}
         </div>
 
-        <div className="text-center text-xs text-slate-400">
-          SealMate • Connect • Hire • Build Better
+        <div className="text-center text-xs text-slate-400 space-y-0.5">
+          <div>SealMate • Connect • Hire • Build Better</div>
+          <div className="text-[10px] text-slate-400/90">Developed by Eflash</div>
         </div>
       </main>
     </div>
