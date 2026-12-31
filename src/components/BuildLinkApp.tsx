@@ -472,10 +472,26 @@ export function BuildLinkApp() {
             data.language === "ta"
           )
             setLanguage(data.language);
+          const LEGACY_DUMMY_ACCOUNT_IDS = new Set([
+            "acc-homeowner-kasun",
+            "acc-company-apex",
+          ]);
+          const LEGACY_DUMMY_COMPANY_IDS = new Set([
+            "cmp-apex",
+            "cmp-horizon",
+            "cmp-urbancoat",
+            "cmp-summit",
+            "cmp-kandyshield",
+            "cmp-southerncoast",
+          ]);
+          const LEGACY_DUMMY_POST_IDS = new Set(["post-1", "post-2", "post-3"]);
+
           if (Array.isArray(data.accounts) && data.accounts.length > 0) {
-            const restoredAccs = (data.accounts as UserAccount[]).map((a) =>
-              a.id === "acc-company-megakem" ? { ...a, name: "Megakem" } : a
-            );
+            const restoredAccs = (data.accounts as UserAccount[])
+              .filter((a) => !LEGACY_DUMMY_ACCOUNT_IDS.has(a.id))
+              .map((a) =>
+                a.id === "acc-company-megakem" ? { ...a, name: "Megakem" } : a
+              );
             const existingAccIds = new Set(restoredAccs.map((a) => a.id));
             const missingSeedAccs = INITIAL_ACCOUNTS.filter(
               (a) =>
@@ -492,12 +508,19 @@ export function BuildLinkApp() {
             data.activeAccountId === null ||
             typeof data.activeAccountId === "string"
           ) {
-            setActiveAccountId(data.activeAccountId);
+            setActiveAccountId(
+              typeof data.activeAccountId === "string" &&
+                LEGACY_DUMMY_ACCOUNT_IDS.has(data.activeAccountId)
+                ? null
+                : data.activeAccountId
+            );
           }
           if (Array.isArray(data.posts)) {
-            const restoredPosts = (data.posts as SocialPost[]).map((p) =>
-              p.id === "post-megakem-1" ? { ...p, authorName: "Megakem" } : p
-            );
+            const restoredPosts = (data.posts as SocialPost[])
+              .filter((p) => !LEGACY_DUMMY_POST_IDS.has(p.id))
+              .map((p) =>
+                p.id === "post-megakem-1" ? { ...p, authorName: "Megakem" } : p
+              );
             const hasMegakemPost = restoredPosts.some(
               (p) => p.id === "post-megakem-1"
             );
@@ -511,11 +534,17 @@ export function BuildLinkApp() {
             );
           }
           if (Array.isArray(data.followedCompanyIds))
-            setFollowedCompanyIds(data.followedCompanyIds as string[]);
-          if (Array.isArray(data.companies)) {
-            const restoredCmps = (data.companies as ConstructionCompany[]).map((c) =>
-              c.id === "cmp-megakem" ? { ...c, name: "Megakem" } : c
+            setFollowedCompanyIds(
+              (data.followedCompanyIds as string[]).filter(
+                (id) => !LEGACY_DUMMY_COMPANY_IDS.has(id)
+              )
             );
+          if (Array.isArray(data.companies)) {
+            const restoredCmps = (data.companies as ConstructionCompany[])
+              .filter((c) => !LEGACY_DUMMY_COMPANY_IDS.has(c.id))
+              .map((c) =>
+                c.id === "cmp-megakem" ? { ...c, name: "Megakem" } : c
+              );
             const existingCmpIds = new Set(restoredCmps.map((c) => c.id));
             const missingSeedCmps = COMPANIES.filter(
               (c) =>

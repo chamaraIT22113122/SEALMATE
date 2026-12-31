@@ -6,6 +6,8 @@ interface RawClientCompany {
   contactPerson?: string;
   city: string;
   district: string;
+  extraDistricts?: string[];
+  extraCities?: string[];
   phoneDisplay: string;
   whatsappPhone: string;
   coverColor: string;
@@ -249,6 +251,20 @@ const RAW_CLIENT_COMPANIES: RawClientCompany[] = [
     avatarGradient: "from-slate-700 to-indigo-800",
     services: ["srv-waterproofing", "srv-terrace-wp", "srv-wall-wp", "srv-basement-wp"],
   },
+  {
+    slug: "tk-jaffna",
+    name: "TK Waterproofing",
+    contactPerson: "Thinakaran",
+    city: "Jaffna",
+    district: "jaffna",
+    extraDistricts: ["vavuniya"],
+    extraCities: ["Vavuniya"],
+    phoneDisplay: "+94 77 989 1412",
+    whatsappPhone: "+94779891412",
+    coverColor: "from-teal-700 to-[#0c2d5c]",
+    avatarGradient: "from-teal-600 to-sky-700",
+    services: ["srv-waterproofing", "srv-bathroom-wp", "srv-terrace-wp", "srv-wall-wp", "srv-tank-wp"],
+  },
 ];
 
 function initialsOf(name: string): string {
@@ -266,8 +282,8 @@ export const IMPORTED_COMPANIES: ConstructionCompany[] = RAW_CLIENT_COMPANIES.ma
     description: `${c.name}${c.contactPerson ? ` (Contact: ${c.contactPerson})` : ""} provides reliable roof slab, bathroom, balcony, wall, and water-tank waterproofing services across ${c.city} and surrounding areas.`,
     city: c.city,
     district: c.district,
-    serviceDistricts: [c.district],
-    serviceCities: [c.city],
+    serviceDistricts: [c.district, ...(c.extraDistricts ?? [])],
+    serviceCities: [c.city, ...(c.extraCities ?? [])],
     serviceIds: c.services,
     verified: false,
     featured: false,
