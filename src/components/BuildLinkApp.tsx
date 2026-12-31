@@ -472,7 +472,9 @@ export function BuildLinkApp() {
           )
             setLanguage(data.language);
           if (Array.isArray(data.accounts) && data.accounts.length > 0) {
-            const restoredAccs = data.accounts as UserAccount[];
+            const restoredAccs = (data.accounts as UserAccount[]).map((a) =>
+              a.id === "acc-company-megakem" ? { ...a, name: "Megakem" } : a
+            );
             const hasMegakemAcc = restoredAccs.some(
               (a) => a.id === "acc-company-megakem"
             );
@@ -492,7 +494,9 @@ export function BuildLinkApp() {
             setActiveAccountId(data.activeAccountId);
           }
           if (Array.isArray(data.posts)) {
-            const restoredPosts = data.posts as SocialPost[];
+            const restoredPosts = (data.posts as SocialPost[]).map((p) =>
+              p.id === "post-megakem-1" ? { ...p, authorName: "Megakem" } : p
+            );
             const hasMegakemPost = restoredPosts.some(
               (p) => p.id === "post-megakem-1"
             );
@@ -508,7 +512,9 @@ export function BuildLinkApp() {
           if (Array.isArray(data.followedCompanyIds))
             setFollowedCompanyIds(data.followedCompanyIds as string[]);
           if (Array.isArray(data.companies)) {
-            const restoredCmps = data.companies as ConstructionCompany[];
+            const restoredCmps = (data.companies as ConstructionCompany[]).map((c) =>
+              c.id === "cmp-megakem" ? { ...c, name: "Megakem" } : c
+            );
             const hasMegakemCmp = restoredCmps.some(
               (c) => c.id === "cmp-megakem"
             );
@@ -518,7 +524,9 @@ export function BuildLinkApp() {
             );
           }
           if (Array.isArray(data.products)) {
-            const restoredProds = data.products as ConstructionProduct[];
+            const restoredProds = (data.products as ConstructionProduct[]).map((p) =>
+              p.id.startsWith("prd-mk-") ? { ...p, supplierName: "Megakem" } : p
+            );
             const existingIds = new Set(restoredProds.map((p) => p.id));
             const missingMkProds = PRODUCTS.filter(
               (p) => p.id.startsWith("prd-mk-") && !existingIds.has(p.id)

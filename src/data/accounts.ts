@@ -54,7 +54,7 @@ export const INITIAL_ACCOUNTS: UserAccount[] = [
     id: "acc-company-megakem",
     role: "company",
     status: "active",
-    name: "Megakem Engineering (Pvt) Ltd",
+    name: "Megakem",
     email: "info@megakemglobal.com",
     password: "megakem2026",
     phone: "+94 777 535 755",
@@ -80,7 +80,7 @@ export const INITIAL_ACCOUNTS: UserAccount[] = [
     sessions: [
       {
         id: "sess-mk1",
-        device: "Megakem Engineering Desk",
+        device: "Megakem Official Desk",
         location: "Nawala, Sri Jayawardenepura Kotte",
         lastActive: "Active now",
         current: true,

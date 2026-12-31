@@ -99,7 +99,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 220,
     coverageUnit: "sq. ft.",
     warrantyYears: 10,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     sponsored: true,
     imageUrl: "/images/megakem/megaproof-hibuild.png",
@@ -122,7 +122,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 200,
     coverageUnit: "sq. ft.",
     warrantyYears: 8,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/synroof-hb.jpg",
     specs: [
@@ -143,7 +143,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 175,
     coverageUnit: "sq. ft.",
     warrantyYears: 10,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     sponsored: true,
     imageUrl: "/images/megakem/ecolastic.jpg",
@@ -166,7 +166,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 160,
     coverageUnit: "sq. ft.",
     warrantyYears: 8,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/megalastic-super-540.jpg",
     specs: [
@@ -187,7 +187,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 185,
     coverageUnit: "sq. ft.",
     warrantyYears: 7,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/megashield-b5010.jpg",
     specs: [
@@ -208,7 +208,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 240,
     coverageUnit: "sq. ft.",
     warrantyYears: 10,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/elastoclad-white.jpg",
     specs: [
@@ -229,7 +229,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 150,
     coverageUnit: "sq. ft.",
     warrantyYears: 12,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/contite-ws2.jpg",
     specs: [
@@ -250,7 +250,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 155,
     coverageUnit: "sq. ft.",
     warrantyYears: 10,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/contite-flex.jpg",
     specs: [
@@ -271,7 +271,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 190,
     coverageUnit: "sq. ft.",
     warrantyYears: 10,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/megaflex-100.jpg",
     specs: [
@@ -292,7 +292,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 210,
     coverageUnit: "sq. ft.",
     warrantyYears: 10,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/megaproof-ultra.jpg",
     specs: [
@@ -313,7 +313,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 165,
     coverageUnit: "sq. ft.",
     warrantyYears: 8,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/contite-seal.jpg",
     specs: [
@@ -334,7 +334,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 33,
     coverageUnit: "lin. ft.",
     warrantyYears: 15,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/contite-waterstop.jpg",
     specs: [
@@ -355,7 +355,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 33,
     coverageUnit: "lin. ft.",
     warrantyYears: 15,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/cormix-h2o-stop.jpg",
     specs: [
@@ -376,7 +376,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 100,
     coverageUnit: "sq. ft.",
     warrantyYears: 12,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/bitumat-fiberlon.jpg",
     specs: [
@@ -397,7 +397,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 100,
     coverageUnit: "sq. ft.",
     warrantyYears: 10,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/biumode-delta-p.jpg",
     specs: [
@@ -418,7 +418,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 500,
     coverageUnit: "sq. ft.",
     warrantyYears: 10,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/elastoclothe-mesh.jpg",
     specs: [
@@ -439,7 +439,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 250,
     coverageUnit: "sq. ft.",
     warrantyYears: 5,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/megakem-dpc60.jpg",
     specs: [
@@ -460,7 +460,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 16,
     coverageUnit: "lin. ft.",
     warrantyYears: 15,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/megatite-waterstop.png",
     specs: [
@@ -481,7 +481,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 20,
     coverageUnit: "lin. ft.",
     warrantyYears: 8,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/pu90-normal.jpg",
     specs: [
@@ -502,7 +502,7 @@ const RAW_PRODUCTS: ConstructionProduct[] = [
     coveragePerUnit: 20,
     coverageUnit: "lin. ft.",
     warrantyYears: 10,
-    supplierName: "Megakem Engineering (Pvt) Ltd",
+    supplierName: "Megakem",
     inStock: true,
     imageUrl: "/images/megakem/pu90-sp.jpg",
     specs: [
@@ -828,7 +828,7 @@ export const PRODUCTS: ConstructionProduct[] = RAW_PRODUCTS.map((product) => ({
 export const COMPANIES: ConstructionCompany[] = [
   {
     id: "cmp-megakem",
-    name: "Megakem Engineering (Pvt) Ltd",
+    name: "Megakem",
     tagline:
       "Where Trust Meets Excellence — ISO 9001:2015 & ECO Label Waterproofing Manufacturer & Applicator",
     description:
@@ -1352,7 +1352,7 @@ export const INITIAL_SOCIAL_POSTS: SocialPost[] = [
     id: "post-megakem-1",
     authorId: "acc-company-megakem",
     kind: "company_showcase",
-    authorName: "Megakem Engineering (Pvt) Ltd",
+    authorName: "Megakem",
     authorSubtitle: "ISO 9001:2015 • Nawala, Sri Jayawardenepura Kotte",
     authorAvatarInitials: "MK",
     authorGradient: "from-[#194da0] to-[#0d4269]",
@@ -1365,7 +1365,7 @@ export const INITIAL_SOCIAL_POSTS: SocialPost[] = [
     headline:
       "Landmark Waterproofing Portfolio: Lotus Tower, Access Tower 2 & Waterfront Resort",
     caption:
-      "From high-altitude rooftop & domestic water pool waterproofing at Lotus Tower (Levels 185–264) to torch-on membranes and crystalline basement sealing across Colombo's premier towers — Megakem Engineering delivers ISO 9001:2015 & ECO Label certified waterproofing solutions across all 25 districts. #Megakem #WaterproofingSL #RoofSlab #LotusTower",
+      "From high-altitude rooftop & domestic water pool waterproofing at Lotus Tower (Levels 185–264) to torch-on membranes and crystalline basement sealing across Colombo's premier towers — Megakem delivers ISO 9001:2015 & ECO Label certified waterproofing solutions across all 25 districts. #Megakem #WaterproofingSL #RoofSlab #LotusTower",
     visualGradient: "from-[#194da0] via-sky-800 to-slate-900",
     imageUrl: "/images/megakem/lotus-tower.jpg",
     imageUrls: [
@@ -1389,7 +1389,7 @@ export const INITIAL_SOCIAL_POSTS: SocialPost[] = [
       },
       {
         id: "cm-mk-2",
-        authorName: "Megakem Engineering (Pvt) Ltd",
+        authorName: "Megakem",
         authorRole: "company",
         text: "Yes! MEGAKEM ECOlastic is potable-water safe and flexible for both upper-floor bathrooms and underground sumps. Tap Chat Now to arrange a free site inspection.",
         timeAgo: "20m ago",
