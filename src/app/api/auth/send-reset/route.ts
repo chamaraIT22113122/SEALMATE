@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
+import nodemailer from "nodemailer";
 
 export const runtime = "nodejs";
 
@@ -122,9 +123,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const resendKey = process.env.RESEND_API_KEY;
+    const gmailUser = process.env.GMAIL_USER?.trim();
+    const gmailPass = process.env.GMAIL_APP_PASSWORD?.replace(/\s+/g, "");
+    const resendKey = process.env.RESEND_API_KEY?.trim();
     const adminApp = getAdminApp();
-    if (!resendKey || !adminApp) {
+    if ((!gmailUser || !gmailPass) && !resendKey) {
+      return NextResponse.json({ ok: false, fallback: true }, { status: 200 });
+    }
+    if (!adminApp) {
       return NextResponse.json({ ok: false, fallback: true }, { status: 200 });
     }
 
@@ -142,31 +148,57 @@ export async function POST(request: Request) {
     const origin =
       process.env.NEXT_PUBLIC_SITE_URL ?? "https://sealmate.vercel.app";
     const brandedResetUrl = `${origin}/reset-password?oobCode=${encodeURIComponent(oobCode)}`;
-    const fromEmail =
-      process.env.RESEND_FROM_EMAIL ?? "SealMate <onboarding@resend.dev>";
+    const html = buildBrandedResetEmailHtml(brandedResetUrl, email);
 
-    const resendRes = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [email],
+    // 1. Prefer Gmail SMTP (100% free, sends to ANY email address without custom domain)
+    if (gmailUser && gmailPass) {
+      const transporter = nodemailer.createTransport({
+        service: "gmail",
+        auth: {
+          user: gmailUser,
+          pass: gmailPass,
+        },
+      });
+      await transporter.sendMail({
+        from: `"SealMate" <${gmailUser}>`,
+        to: email,
         subject: "Reset your SealMate password",
-        html: buildBrandedResetEmailHtml(brandedResetUrl, email),
-      }),
-    });
-
-    if (!resendRes.ok) {
-      return NextResponse.json({ ok: false, fallback: true }, { status: 200 });
+        html,
+      });
+      return NextResponse.json({
+        ok: true,
+        message: `Password reset link sent to ${email}. Please check your inbox and spam folder.`,
+      });
     }
 
-    return NextResponse.json({
-      ok: true,
-      message: `Password reset link sent to ${email}. Please check your inbox and spam folder.`,
-    });
+    // 2. Fallback to Resend API (works for verified domains or Resend account owner)
+    if (resendKey) {
+      const fromEmail =
+        process.env.RESEND_FROM_EMAIL ?? "SealMate <onboarding@resend.dev>";
+
+      const resendRes = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: fromEmail,
+          to: [email],
+          subject: "Reset your SealMate password",
+          html,
+        }),
+      });
+
+      if (resendRes.ok) {
+        return NextResponse.json({
+          ok: true,
+          message: `Password reset link sent to ${email}. Please check your inbox and spam folder.`,
+        });
+      }
+    }
+
+    return NextResponse.json({ ok: false, fallback: true }, { status: 200 });
   } catch (err: unknown) {
     const code =
       err && typeof err === "object" && "code" in err
