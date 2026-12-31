@@ -248,6 +248,7 @@ export function BuildLinkApp() {
   const [isSharedGuestView, setIsSharedGuestView] = useState(false);
   const [guestTimedPrompt, setGuestTimedPrompt] = useState(false);
   const [reports, setReports] = useState<ContentReport[]>([]);
+  const [deletedProductIds, setDeletedProductIds] = useState<string[]>([]);
   const [appNotifications, setAppNotifications] = useState<AppNotification[]>([
     {
       id: "n-welcome",
@@ -523,6 +524,14 @@ export function BuildLinkApp() {
               !hasMegakemCmp && mkCmp ? [mkCmp, ...restoredCmps] : restoredCmps
             );
           }
+          const restoredDeletedProductIds = Array.isArray(data.deletedProductIds)
+            ? (data.deletedProductIds as string[])
+            : [];
+          if (restoredDeletedProductIds.length > 0) {
+            setDeletedProductIds(restoredDeletedProductIds);
+          }
+          const deletedProdSet = new Set(restoredDeletedProductIds);
+
           if (Array.isArray(data.products)) {
             const mkCatalogById = new Map(
               PRODUCTS.filter((p) => p.id.startsWith("prd-mk-")).map((p) => [
@@ -530,12 +539,15 @@ export function BuildLinkApp() {
                 p,
               ])
             );
-            const restoredProds = (data.products as ConstructionProduct[]).map(
-              (p) => mkCatalogById.get(p.id) ?? p
-            );
+            const restoredProds = (data.products as ConstructionProduct[])
+              .filter((p) => !deletedProdSet.has(p.id))
+              .map((p) => mkCatalogById.get(p.id) ?? p);
             const existingIds = new Set(restoredProds.map((p) => p.id));
             const missingMkProds = PRODUCTS.filter(
-              (p) => p.id.startsWith("prd-mk-") && !existingIds.has(p.id)
+              (p) =>
+                p.id.startsWith("prd-mk-") &&
+                !existingIds.has(p.id) &&
+                !deletedProdSet.has(p.id)
             );
             setProducts(
               missingMkProds.length > 0
@@ -656,6 +668,7 @@ export function BuildLinkApp() {
           reminders,
           auditLogs,
           appNotifications,
+          deletedProductIds,
         })
       );
     } catch {
@@ -677,6 +690,7 @@ export function BuildLinkApp() {
     reminders,
     auditLogs,
     appNotifications,
+    deletedProductIds,
   ]);
 
   // Per-account isolation: new accounts start with 0 chats, 0 quotes, 0 follows
@@ -1412,6 +1426,9 @@ export function BuildLinkApp() {
     const target = products.find((p) => p.id === productId);
     if (!target) return;
     setProducts((prev) => prev.filter((p) => p.id !== productId));
+    setDeletedProductIds((prev) =>
+      prev.includes(productId) ? prev : [...prev, productId]
+    );
     logAdminAction("Removed product", target.name, "product");
     notify(`Removed ${target.name} from catalog`, "info");
   };
