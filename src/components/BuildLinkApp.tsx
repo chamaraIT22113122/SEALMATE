@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
   Briefcase,
@@ -65,18 +65,29 @@ import { isFirebaseConfigured } from "@/lib/firebase";
 import {
   addCommentToPostInFirestore,
   deleteCommentFromPostInFirestore,
+  deleteConversationFromFirestore,
+  deleteMessageFromFirestore,
   deletePostFromFirestore,
+  ensureCompanyDocInFirestore,
   saveCompanyToFirestore,
+  saveConversationMessageToFirestore,
+  saveConversationToFirestore,
   savePostToFirestore,
   saveProductToFirestore,
+  saveQuoteToFirestore,
   saveReminderToFirestore,
   saveReviewToFirestore,
   submitReportToFirestore,
   subscribeToFirebaseRealtime,
+  subscribeToUserConversations,
+  subscribeToUserQuotes,
   syncFirebaseSignIn,
   syncFirebaseSignOut,
   togglePostLikeInFirestore,
+  updateCompanyProfileInFirestore,
+  updateConversationStageInFirestore,
   updatePostInFirestore,
+  updateQuoteStatusInFirestore,
 } from "@/lib/firebase-sync";
 import { SocialFeedView } from "./SocialFeedView";
 import type { CompanyRegistrationMeta } from "./AuthModal";
@@ -223,6 +234,44 @@ type PrimaryTab = "feed" | "discover" | "tools" | "messages" | "profile" | "admi
 type ToolsSubTab = "calculator" | "assistant";
 type MessagesSubTab = "chats" | "quotes" | "crm";
 
+const LEGACY_DUMMY_PRODUCT_IDS = new Set([
+  "prd-wp-eco",
+  "prd-wp-std",
+  "prd-wp-pro",
+  "prd-bath-eco",
+  "prd-bath-std",
+  "prd-bath-pro",
+  "prd-ter-eco",
+  "prd-ter-std",
+  "prd-ter-pro",
+  "prd-wall-eco",
+  "prd-wall-std",
+  "prd-wall-pro",
+  "prd-base-eco",
+  "prd-base-std",
+  "prd-base-pro",
+  "prd-tank-eco",
+  "prd-tank-std",
+  "prd-tank-pro",
+]);
+
+const LEGACY_DUMMY_BRANDS = new Set([
+  "shieldcrete",
+  "dr. fixpro",
+  "sikatech",
+  "lankabond",
+  "mapeitech",
+  "fosrocpro",
+  "xypexlk",
+]);
+
+function isLegacyDummyProduct(p: ConstructionProduct): boolean {
+  return (
+    LEGACY_DUMMY_PRODUCT_IDS.has(p.id) ||
+    LEGACY_DUMMY_BRANDS.has((p.brand ?? "").trim().toLowerCase())
+  );
+}
+
 const STORAGE_KEY = "buildlink_v2_waterproofing_v7";
 
 export function BuildLinkApp() {
@@ -249,16 +298,9 @@ export function BuildLinkApp() {
   const [guestTimedPrompt, setGuestTimedPrompt] = useState(false);
   const [reports, setReports] = useState<ContentReport[]>([]);
   const [deletedProductIds, setDeletedProductIds] = useState<string[]>([]);
-  const [appNotifications, setAppNotifications] = useState<AppNotification[]>([
-    {
-      id: "n-welcome",
-      title: "Welcome to SealMate",
-      body: "Explore verified waterproofing specialists, post photos, and chat directly.",
-      timeAgo: "Just now",
-      read: false,
-      type: "system",
-    },
-  ]);
+  const [appNotifications, setAppNotifications] = useState<AppNotification[]>(
+    []
+  );
   const accountMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -346,6 +388,13 @@ export function BuildLinkApp() {
   const [firebaseStatus, setFirebaseStatus] = useState<
     "connecting" | "connected" | "offline"
   >(firebaseConfigured ? "connecting" : "offline");
+  const [firebaseSyncedUid, setFirebaseSyncedUid] = useState<string | null>(
+    null
+  );
+  const currentAccountRef = useRef<UserAccount | null>(currentAccount);
+  currentAccountRef.current = currentAccount;
+  const firebaseSyncedUidRef = useRef<string | null>(firebaseSyncedUid);
+  firebaseSyncedUidRef.current = firebaseSyncedUid;
 
   const notify = useCallback(
     (message: string, tone: ToastItem["tone"] = "success") => {
@@ -388,14 +437,21 @@ export function BuildLinkApp() {
     };
   }, [accountMenuOpen]);
 
-  // App state (dummy DB + local persistence)
+  // App state (local persistence)
   const [posts, setPosts] = useState<SocialPost[]>(INITIAL_SOCIAL_POSTS);
   const [followedCompanyIds, setFollowedCompanyIds] = useState<string[]>([
-    "cmp-apex",
-    "cmp-horizon",
+    "cmp-megakem",
   ]);
   const [companies, setCompanies] = useState<ConstructionCompany[]>(COMPANIES);
   const [products, setProducts] = useState<ConstructionProduct[]>(PRODUCTS);
+
+  // Always strip any legacy dummy products even across HMR / cached state
+  useEffect(() => {
+    setProducts((prev) => {
+      const cleaned = prev.filter((p) => !isLegacyDummyProduct(p));
+      return cleaned.length === prev.length ? prev : cleaned;
+    });
+  }, []);
   const [conversations, setConversations] = useState<Conversation[]>(
     INITIAL_CONVERSATIONS
   );
@@ -407,7 +463,7 @@ export function BuildLinkApp() {
   const [auditLogs, setAuditLogs] = useState<AdminAuditEntry[]>([]);
 
   const [activeConversationId, setActiveConversationId] = useState<string>(
-    INITIAL_CONVERSATIONS[0].id
+    INITIAL_CONVERSATIONS[0]?.id ?? ""
   );
   const [calculatorPreset, setCalculatorPreset] = useState<{
     serviceId?: string;
@@ -495,7 +551,10 @@ export function BuildLinkApp() {
             const existingAccIds = new Set(restoredAccs.map((a) => a.id));
             const missingSeedAccs = INITIAL_ACCOUNTS.filter(
               (a) =>
-                (a.id === "acc-company-megakem" || a.id.startsWith("acc-imp-")) &&
+                (a.id === "acc-company-megakem" ||
+                  a.id === "acc-homeowner-kasun" ||
+                  a.id === "acc-company-ceylonseal" ||
+                  a.id.startsWith("acc-imp-")) &&
                 !existingAccIds.has(a.id)
             );
             setAccounts(
@@ -516,20 +575,31 @@ export function BuildLinkApp() {
             );
           }
           if (Array.isArray(data.posts)) {
+            const seedPostById = new Map(
+              INITIAL_SOCIAL_POSTS.map((p) => [p.id, p])
+            );
             const restoredPosts = (data.posts as SocialPost[])
               .filter((p) => !LEGACY_DUMMY_POST_IDS.has(p.id))
-              .map((p) =>
-                p.id === "post-megakem-1" ? { ...p, authorName: "Megakem" } : p
-              );
-            const hasMegakemPost = restoredPosts.some(
-              (p) => p.id === "post-megakem-1"
-            );
-            const mkPost = INITIAL_SOCIAL_POSTS.find(
-              (p) => p.id === "post-megakem-1"
+              .map((p) => {
+                const seed = seedPostById.get(p.id);
+                const patched =
+                  p.id === "post-megakem-1" ? { ...p, authorName: "Megakem" } : p;
+                if (seed && !patched.imageUrl && seed.imageUrl) {
+                  return {
+                    ...patched,
+                    imageUrl: seed.imageUrl,
+                    imageUrls: seed.imageUrls,
+                  };
+                }
+                return patched;
+              });
+            const existingPostIds = new Set(restoredPosts.map((p) => p.id));
+            const missingSeedPosts = INITIAL_SOCIAL_POSTS.filter(
+              (p) => !existingPostIds.has(p.id)
             );
             setPosts(
-              !hasMegakemPost && mkPost
-                ? [mkPost, ...restoredPosts]
+              missingSeedPosts.length > 0
+                ? [...missingSeedPosts, ...restoredPosts]
                 : restoredPosts
             );
           }
@@ -548,7 +618,9 @@ export function BuildLinkApp() {
             const existingCmpIds = new Set(restoredCmps.map((c) => c.id));
             const missingSeedCmps = COMPANIES.filter(
               (c) =>
-                (c.id === "cmp-megakem" || c.id.startsWith("cmp-imp-")) &&
+                (c.id === "cmp-megakem" ||
+                  c.id === "cmp-ceylonseal" ||
+                  c.id.startsWith("cmp-imp-")) &&
                 !existingCmpIds.has(c.id)
             );
             setCompanies(
@@ -566,25 +638,26 @@ export function BuildLinkApp() {
           const deletedProdSet = new Set(restoredDeletedProductIds);
 
           if (Array.isArray(data.products)) {
-            const mkCatalogById = new Map(
-              PRODUCTS.filter((p) => p.id.startsWith("prd-mk-")).map((p) => [
-                p.id,
-                p,
-              ])
+            const seedCatalogById = new Map(
+              PRODUCTS.filter(
+                (p) => p.id.startsWith("prd-mk-") || p.id.startsWith("prd-cs-")
+              ).map((p) => [p.id, p])
             );
             const restoredProds = (data.products as ConstructionProduct[])
-              .filter((p) => !deletedProdSet.has(p.id))
-              .map((p) => mkCatalogById.get(p.id) ?? p);
+              .filter(
+                (p) => !deletedProdSet.has(p.id) && !isLegacyDummyProduct(p)
+              )
+              .map((p) => seedCatalogById.get(p.id) ?? p);
             const existingIds = new Set(restoredProds.map((p) => p.id));
-            const missingMkProds = PRODUCTS.filter(
+            const missingSeedProds = PRODUCTS.filter(
               (p) =>
-                p.id.startsWith("prd-mk-") &&
+                (p.id.startsWith("prd-mk-") || p.id.startsWith("prd-cs-")) &&
                 !existingIds.has(p.id) &&
                 !deletedProdSet.has(p.id)
             );
             setProducts(
-              missingMkProds.length > 0
-                ? [...missingMkProds, ...restoredProds]
+              missingSeedProds.length > 0
+                ? [...missingSeedProds, ...restoredProds]
                 : restoredProds
             );
           }
@@ -605,8 +678,12 @@ export function BuildLinkApp() {
             setReminders(data.reminders as MaintenanceReminder[]);
           if (Array.isArray(data.auditLogs))
             setAuditLogs(data.auditLogs as AdminAuditEntry[]);
-          if (Array.isArray(data.appNotifications) && data.appNotifications.length > 0)
-            setAppNotifications(data.appNotifications as AppNotification[]);
+          if (Array.isArray(data.appNotifications))
+            setAppNotifications(
+              (data.appNotifications as AppNotification[]).filter(
+                (n) => n.id !== "n-welcome"
+              )
+            );
         }
       }
     } catch {
@@ -624,9 +701,82 @@ export function BuildLinkApp() {
       onRemotePosts: (remotePosts) => {
         if (remotePosts.length === 0) return;
         setPosts((prev) => {
-          const existingIds = new Set(prev.map((p) => p.id));
-          const novel = remotePosts.filter((rp) => !existingIds.has(rp.id));
-          return novel.length > 0 ? [...novel, ...prev] : prev;
+          const prevById = new Map(prev.map((p) => [p.id, p]));
+          const novel = remotePosts.filter((rp) => !prevById.has(rp.id));
+
+          // Notify like Facebook when a followed account publishes a new post
+          const activeAcc = currentAccountRef.current;
+          if (activeAcc && novel.length > 0) {
+            const followedIds = new Set(activeAcc.followedCompanyIds ?? []);
+            for (const rp of novel) {
+              const isOwn =
+                rp.authorId === activeAcc.id ||
+                rp.authorId === firebaseSyncedUidRef.current ||
+                (Boolean(activeAcc.companyId) &&
+                  rp.companyId === activeAcc.companyId);
+              if (
+                !isOwn &&
+                rp.companyId &&
+                followedIds.has(rp.companyId)
+              ) {
+                pushNotification(
+                  `${rp.authorName} shared a new post`,
+                  rp.headline || rp.caption.slice(0, 80),
+                  "social"
+                );
+              }
+            }
+          }
+
+          // Also sync remote like counts & notify if your own post gets liked
+          const updatedPrev = prev.map((existing) => {
+            const remote = remotePosts.find((r) => r.id === existing.id);
+            if (!remote) return existing;
+            if (remote.likes > existing.likes && activeAcc) {
+              const isMine =
+                existing.authorId === activeAcc.id ||
+                existing.authorId === firebaseSyncedUidRef.current ||
+                (Boolean(activeAcc.companyId) &&
+                  existing.companyId === activeAcc.companyId);
+              if (isMine) {
+                pushNotification(
+                  "New like on your post",
+                  `Someone liked "${existing.headline || existing.caption.slice(0, 50)}"`,
+                  "social"
+                );
+              }
+            }
+            return remote.likes !== existing.likes
+              ? { ...existing, likes: remote.likes }
+              : existing;
+          });
+
+          return novel.length > 0 ? [...novel, ...updatedPrev] : updatedPrev;
+        });
+      },
+      onRemoteCompanies: (remoteCompanies) => {
+        if (remoteCompanies.length === 0) return;
+        setCompanies((prev) => {
+          const byId = new Map(prev.map((c) => [c.id, c]));
+          for (const rc of remoteCompanies) {
+            const existing = byId.get(rc.id);
+            if (!existing) {
+              byId.set(rc.id, rc);
+            } else {
+              byId.set(rc.id, {
+                ...existing,
+                name: rc.name || existing.name,
+                tagline: rc.tagline || existing.tagline,
+                description: rc.description || existing.description,
+                city: rc.city || existing.city,
+                serviceIds:
+                  rc.serviceIds.length > 0 ? rc.serviceIds : existing.serviceIds,
+                offeringType: rc.offeringType ?? existing.offeringType,
+                coverImageUrl: rc.coverImageUrl || existing.coverImageUrl,
+              });
+            }
+          }
+          return Array.from(byId.values());
         });
       },
       onRemoteReports: (remoteReports) => {
@@ -644,11 +794,135 @@ export function BuildLinkApp() {
     };
   }, [hydrated, firebaseConfigured]);
 
-  // Keep Firebase Auth session synced with active SealMate account
+  // Keep Firebase Auth session & company ownership doc synced with active SealMate account
   useEffect(() => {
-    if (!hydrated || !firebaseConfigured || !currentAccount) return;
-    void syncFirebaseSignIn(currentAccount);
-  }, [hydrated, firebaseConfigured, currentAccount]);
+    if (!hydrated || !firebaseConfigured || !currentAccount) {
+      setFirebaseSyncedUid(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const fbUser = await syncFirebaseSignIn(currentAccount);
+      if (cancelled) return;
+      if (
+        fbUser &&
+        currentAccount.role === "company" &&
+        currentAccount.companyId
+      ) {
+        const myCompany = companies.find(
+          (c) => c.id === currentAccount.companyId
+        );
+        if (myCompany) {
+          await ensureCompanyDocInFirestore(myCompany);
+        }
+      }
+      if (!cancelled) {
+        setFirebaseSyncedUid(fbUser?.uid ?? null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // Re-sync only when the active user's identity changes (not on every profile tweak)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    hydrated,
+    firebaseConfigured,
+    currentAccount?.id,
+    currentAccount?.email,
+    currentAccount?.phone,
+    currentAccount?.role,
+    currentAccount?.companyId,
+  ]);
+
+  // Real-time conversations & messages subscription (runs after user/company Firestore docs are synced)
+  useEffect(() => {
+    if (!hydrated || !firebaseConfigured || !firebaseSyncedUid) return;
+
+    const unsub = subscribeToUserConversations({
+      uid: firebaseSyncedUid,
+      companyId:
+        currentAccount?.role === "company"
+          ? currentAccount.companyId
+          : undefined,
+      isAdmin: currentAccount?.role === "admin",
+      onRemoteConversations: (remoteConvs, syncedMessageConvIds) => {
+        if (remoteConvs.length === 0) return;
+        setConversations((prev) => {
+          const byId = new Map(prev.map((c) => [c.id, c]));
+          for (const rc of remoteConvs) {
+            const existing = byId.get(rc.id);
+            const messages =
+              existing && !syncedMessageConvIds.has(rc.id)
+                ? (() => {
+                    const msgMap = new Map(
+                      existing.messages.map((m) => [m.id, m])
+                    );
+                    for (const rm of rc.messages) {
+                      if (!msgMap.has(rm.id)) {
+                        msgMap.set(rm.id, rm);
+                      }
+                    }
+                    return Array.from(msgMap.values());
+                  })()
+                : rc.messages;
+            // Infer stage if conversation is still "new" in Firestore but already has a site visit or quote message
+            let resolvedStage = rc.stage;
+            if (resolvedStage === "new") {
+              if (messages.some((m) => m.type === "quote")) {
+                resolvedStage = "quoted";
+              } else if (messages.some((m) => m.type === "site_visit")) {
+                resolvedStage = "site_visit";
+              }
+            }
+            if (!existing) {
+              byId.set(rc.id, { ...rc, stage: resolvedStage, messages });
+            } else {
+              byId.set(rc.id, {
+                ...existing,
+                stage: resolvedStage,
+                updatedAt: rc.updatedAt || existing.updatedAt,
+                messages,
+              });
+            }
+          }
+          return Array.from(byId.values());
+        });
+      },
+      onRemoteConversationRemoved: (removedId) => {
+        setConversations((prev) => prev.filter((c) => c.id !== removedId));
+      },
+    });
+
+    const unsubQuotes = subscribeToUserQuotes({
+      uid: firebaseSyncedUid,
+      companyId:
+        currentAccount?.role === "company"
+          ? currentAccount.companyId
+          : undefined,
+      onRemoteQuotes: (remoteQuotes) => {
+        if (remoteQuotes.length === 0) return;
+        setQuotes((prev) => {
+          const byId = new Map(prev.map((q) => [q.id, q]));
+          for (const rq of remoteQuotes) {
+            byId.set(rq.id, rq);
+          }
+          return Array.from(byId.values());
+        });
+      },
+    });
+
+    return () => {
+      unsub?.();
+      unsubQuotes?.();
+    };
+  }, [
+    hydrated,
+    firebaseConfigured,
+    firebaseSyncedUid,
+    currentAccount?.role,
+    currentAccount?.companyId,
+  ]);
 
   // Read shared post (?post=<id>) or company (?company=<id>) link on initial load
   useEffect(() => {
@@ -726,28 +1000,106 @@ export function BuildLinkApp() {
     deletedProductIds,
   ]);
 
-  // Per-account isolation: new accounts start with 0 chats, 0 quotes, 0 follows
-  const visibleConversations = conversations.filter((c) => {
-    if (!currentAccount) return false;
-    if (role === "admin") return true;
-    if (role === "company") {
-      return c.companyId === currentAccount.companyId;
+  // Per-account isolation: each account sees its own chats (and companies see both incoming & outgoing chats)
+  const visibleConversations = useMemo(() => {
+    return conversations.filter((c) => {
+      if (!currentAccount) return false;
+      if (role === "admin") return true;
+      if (role === "company") {
+        return (
+          (Boolean(currentAccount.companyId) &&
+            c.companyId === currentAccount.companyId) ||
+          c.ownerAccountId === currentAccount.id ||
+          (Boolean(firebaseSyncedUid) && c.ownerAccountId === firebaseSyncedUid)
+        );
+      }
+      if (c.ownerAccountId) {
+        return (
+          c.ownerAccountId === currentAccount.id ||
+          (Boolean(firebaseSyncedUid) && c.ownerAccountId === firebaseSyncedUid)
+        );
+      }
+      return (
+        c.homeownerName.trim().toLowerCase() ===
+        currentAccount.name.trim().toLowerCase()
+      );
+    });
+  }, [conversations, currentAccount, role, firebaseSyncedUid]);
+
+  // Keep activeConversationId aligned with the currently signed-in account's chats
+  useEffect(() => {
+    if (visibleConversations.length === 0) {
+      if (activeConversationId !== "") setActiveConversationId("");
+      return;
     }
-    if (c.ownerAccountId) {
-      return c.ownerAccountId === currentAccount.id;
+    const stillVisible = visibleConversations.some(
+      (c) => c.id === activeConversationId
+    );
+    if (!stillVisible) {
+      setActiveConversationId(visibleConversations[0].id);
     }
-    return currentAccount.id === "acc-homeowner-kasun";
-  });
+  }, [visibleConversations, activeConversationId]);
 
   const visibleConversationIds = new Set(visibleConversations.map((c) => c.id));
   const visibleQuotes =
     role === "admin"
       ? quotes
       : quotes.filter((q) => visibleConversationIds.has(q.conversationId));
-  const visibleSiteVisits =
-    role === "admin"
-      ? siteVisits
-      : siteVisits.filter((v) => visibleConversationIds.has(v.conversationId));
+  const visibleSiteVisits = useMemo(() => {
+    const visitKey = (
+      conversationId: string,
+      date: string,
+      timeSlot: string,
+      address: string
+    ) => `${conversationId}|${date}|${timeSlot}|${address}`;
+
+    const byKey = new Map<string, SiteVisit>();
+    const base =
+      role === "admin"
+        ? siteVisits
+        : siteVisits.filter((v) => visibleConversationIds.has(v.conversationId));
+    for (const v of base) {
+      byKey.set(visitKey(v.conversationId, v.date, v.timeSlot, v.address), v);
+    }
+
+    for (const conv of visibleConversations) {
+      const cmp = companies.find((c) => c.id === conv.companyId);
+      for (const msg of conv.messages) {
+        if (msg.type === "site_visit" && msg.siteVisit) {
+          const key = visitKey(
+            conv.id,
+            msg.siteVisit.date,
+            msg.siteVisit.timeSlot,
+            msg.siteVisit.address
+          );
+          const bodyLower = msg.body.toLowerCase();
+          const msgStatus: SiteVisit["status"] = bodyLower.includes("completed")
+            ? "completed"
+            : bodyLower.includes("declined")
+              ? "declined"
+              : bodyLower.includes("confirmed")
+                ? "confirmed"
+                : "requested";
+          const existing = byKey.get(key);
+          if (!existing) {
+            byKey.set(key, {
+              id: `sv-msg-${msg.id}`,
+              conversationId: conv.id,
+              companyId: conv.companyId,
+              companyName: cmp?.name ?? "Contractor",
+              date: msg.siteVisit.date,
+              timeSlot: msg.siteVisit.timeSlot,
+              address: msg.siteVisit.address,
+              status: msgStatus,
+            });
+          } else if (msgStatus !== "requested") {
+            byKey.set(key, { ...existing, status: msgStatus });
+          }
+        }
+      }
+    }
+    return Array.from(byKey.values());
+  }, [role, siteVisits, visibleConversationIds, visibleConversations, companies]);
 
   const activeFollowedCompanyIds =
     currentAccount?.followedCompanyIds ?? [];
@@ -773,9 +1125,10 @@ export function BuildLinkApp() {
   ) => {
     const newMsg: ChatMessage = {
       ...message,
-      id: `msg-${Date.now()}`,
+      id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       timestamp: "Just now",
     };
+    const targetConv = conversations.find((c) => c.id === conversationId);
     setConversations((prev) =>
       prev.map((c) =>
         c.id === conversationId
@@ -783,6 +1136,44 @@ export function BuildLinkApp() {
           : c
       )
     );
+    if (targetConv) {
+      void saveConversationMessageToFirestore(
+        { ...targetConv, updatedAt: "Just now" },
+        newMsg
+      );
+    }
+  };
+
+  const handleDeleteMessage = (conversationId: string, messageId: string) => {
+    setConversations((prev) =>
+      prev.map((c) =>
+        c.id === conversationId
+          ? { ...c, messages: c.messages.filter((m) => m.id !== messageId) }
+          : c
+      )
+    );
+    void deleteMessageFromFirestore(conversationId, messageId);
+    notify("Message deleted");
+  };
+
+  const handleDeleteConversation = (conversationId: string) => {
+    setConversations((prev) => prev.filter((c) => c.id !== conversationId));
+    if (activeConversationId === conversationId) {
+      setActiveConversationId("");
+    }
+    void deleteConversationFromFirestore(conversationId);
+    notify("Chat deleted");
+  };
+
+  const handleDeleteAllConversations = () => {
+    const idsToDelete = new Set(visibleConversations.map((c) => c.id));
+    if (idsToDelete.size === 0) return;
+    setConversations((prev) => prev.filter((c) => !idsToDelete.has(c.id)));
+    setActiveConversationId("");
+    idsToDelete.forEach((id) => {
+      void deleteConversationFromFirestore(id);
+    });
+    notify("All chats deleted");
   };
 
   const handleOpenDirectChat = useCallback(
@@ -803,7 +1194,7 @@ export function BuildLinkApp() {
       if (existing) {
         if (prefillProduct) {
           const prodMsg: ChatMessage = {
-            id: `m-${Date.now()}`,
+            id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
             senderRole: "homeowner",
             senderName: senderDisplayName,
             type: "product_kit",
@@ -823,6 +1214,7 @@ export function BuildLinkApp() {
                 : c
             )
           );
+          void saveConversationMessageToFirestore(existing, prodMsg);
         } else {
           setConversations((prev) =>
             prev.map((c) =>
@@ -875,6 +1267,7 @@ export function BuildLinkApp() {
         };
         setConversations((prev) => [newConv, ...prev]);
         setActiveConversationId(newConvId);
+        void saveConversationToFirestore(newConv);
       }
 
       setDetailCompany(null);
@@ -883,7 +1276,13 @@ export function BuildLinkApp() {
       setActiveTab("messages");
       notify(`Chat opened with ${company.name}`);
     },
-    [conversations, currentAccount?.city, currentAccount?.name, notify]
+    [
+      visibleConversations,
+      currentAccount?.id,
+      currentAccount?.city,
+      currentAccount?.name,
+      notify,
+    ]
   );
 
   const handleSubmitBrief = (data: {
@@ -945,6 +1344,7 @@ export function BuildLinkApp() {
 
     const newConv: Conversation = {
       id: newConvId,
+      ownerAccountId: currentAccount?.id,
       homeownerName: senderDisplayName,
       companyId: data.companyId,
       serviceId: data.serviceId,
@@ -960,6 +1360,7 @@ export function BuildLinkApp() {
 
     setConversations((prev) => [newConv, ...prev]);
     setActiveConversationId(newConvId);
+    void saveConversationToFirestore(newConv);
     setBriefTarget(null);
     setMessagesSubTab("chats");
     setActiveTab("messages");
@@ -968,6 +1369,74 @@ export function BuildLinkApp() {
       `Project brief sent to ${targetCompany?.name ?? "contractor"}`
     );
   };
+
+  const handleOpenSupportChat = useCallback(
+    (initialSupportMessage?: { subject: string; body: string }) => {
+      const senderDisplayName = currentAccount?.name ?? "SealMate User";
+      const existing = visibleConversations.find(
+        (c) => c.companyId === "cmp-sealmate-support"
+      );
+      if (existing) {
+        if (initialSupportMessage) {
+          const msg: ChatMessage = {
+            id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            senderRole: "homeowner",
+            senderName: senderDisplayName,
+            type: "text",
+            body: `[${initialSupportMessage.subject}] ${initialSupportMessage.body}`,
+            timestamp: "Just now",
+          };
+          setConversations((prev) =>
+            prev.map((c) =>
+              c.id === existing.id
+                ? {
+                    ...c,
+                    updatedAt: "Just now",
+                    messages: [...c.messages, msg],
+                  }
+                : c
+            )
+          );
+          void saveConversationMessageToFirestore(existing, msg);
+        }
+        setActiveConversationId(existing.id);
+      } else {
+        const newConvId = `conv-support-${Date.now()}`;
+        const firstMsg: ChatMessage = {
+          id: `msg-${Date.now()}-1`,
+          senderRole: "homeowner",
+          senderName: senderDisplayName,
+          type: "text",
+          body: initialSupportMessage
+            ? `[${initialSupportMessage.subject}] ${initialSupportMessage.body}`
+            : "Hi SealMate Support, I need assistance with my account or project.",
+          timestamp: "Just now",
+        };
+        const newConv: Conversation = {
+          id: newConvId,
+          ownerAccountId: currentAccount?.id,
+          homeownerName: senderDisplayName,
+          companyId: "cmp-sealmate-support",
+          serviceId: SERVICES[0]?.id ?? "srv-waterproofing",
+          projectTitle:
+            initialSupportMessage?.subject || "SealMate Help & Support",
+          stage: "new",
+          budgetEstimate: 0,
+          areaSqFt: 0,
+          location: currentAccount?.city || "Sri Lanka",
+          unreadCount: 0,
+          updatedAt: "Just now",
+          messages: [firstMsg],
+        };
+        setConversations((prev) => [newConv, ...prev]);
+        setActiveConversationId(newConvId);
+        void saveConversationToFirestore(newConv);
+      }
+      setMessagesSubTab("chats");
+      setActiveTab("messages");
+    },
+    [visibleConversations, currentAccount?.id, currentAccount?.name, currentAccount?.city]
+  );
 
   const handleCreateQuote = (
     conversationId: string,
@@ -1024,6 +1493,7 @@ export function BuildLinkApp() {
     };
 
     setQuotes((prev) => [newQuote, ...prev]);
+    void saveQuoteToFirestore(newQuote, conversationId);
     handleSendMessage(conversationId, {
       senderRole: "company",
       senderName: cmp?.name ?? "Contractor",
@@ -1034,6 +1504,7 @@ export function BuildLinkApp() {
     setConversations((prev) =>
       prev.map((c) => (c.id === conversationId ? { ...c, stage: "quoted" } : c))
     );
+    void updateConversationStageInFirestore(conversationId, "quoted");
   };
 
   const handleUpdateQuoteStatus = (
@@ -1044,12 +1515,14 @@ export function BuildLinkApp() {
     setQuotes((prev) =>
       prev.map((q) => (q.id === quoteId ? { ...q, status } : q))
     );
+    void updateQuoteStatusInFirestore(quoteId, status);
     if (target && status === "accepted") {
       setConversations((prev) =>
         prev.map((c) =>
           c.id === target.conversationId ? { ...c, stage: "won" } : c
         )
       );
+      void updateConversationStageInFirestore(target.conversationId, "won");
       notify(`Quote ${quoteId.toUpperCase()} accepted — project moved to Won`);
     } else if (target) {
       notify(`Quote ${quoteId.toUpperCase()} declined`, "info");
@@ -1089,7 +1562,70 @@ export function BuildLinkApp() {
         c.id === conversationId ? { ...c, stage: "site_visit" } : c
       )
     );
+    void updateConversationStageInFirestore(conversationId, "site_visit");
     notify(`Site visit requested for ${visit.date} (${visit.timeSlot})`);
+  };
+
+  const handleUpdateSiteVisitStatus = (
+    visit: SiteVisit,
+    status: "confirmed" | "declined" | "completed"
+  ) => {
+    setSiteVisits((prev) => {
+      const match = prev.some(
+        (v) =>
+          v.id === visit.id ||
+          (v.conversationId === visit.conversationId &&
+            v.date === visit.date &&
+            v.timeSlot === visit.timeSlot &&
+            v.address === visit.address)
+      );
+      if (match) {
+        return prev.map((v) =>
+          v.id === visit.id ||
+          (v.conversationId === visit.conversationId &&
+            v.date === visit.date &&
+            v.timeSlot === visit.timeSlot &&
+            v.address === visit.address)
+            ? { ...v, status }
+            : v
+        );
+      }
+      return [{ ...visit, status }, ...prev];
+    });
+
+    const conv = conversations.find((c) => c.id === visit.conversationId);
+    const cmp = companies.find((c) => c.id === visit.companyId);
+    const statusBody =
+      status === "confirmed"
+        ? `Site inspection confirmed for ${visit.date} (${visit.timeSlot}).`
+        : status === "completed"
+          ? `Site inspection completed for ${visit.date} (${visit.timeSlot}).`
+          : `Site inspection declined for ${visit.date} (${visit.timeSlot}).`;
+
+    if (conv) {
+      handleSendMessage(visit.conversationId, {
+        senderRole: role === "company" ? "company" : "homeowner",
+        senderName:
+          role === "company"
+            ? cmp?.name ?? visit.companyName
+            : currentAccount?.name ?? conv.homeownerName,
+        type: "site_visit",
+        body: statusBody,
+        siteVisit: {
+          date: visit.date,
+          timeSlot: visit.timeSlot,
+          address: visit.address,
+        },
+      });
+    }
+    notify(
+      status === "confirmed"
+        ? `Site visit accepted for ${visit.date} (${visit.timeSlot})`
+        : status === "completed"
+          ? `Site visit marked completed`
+          : `Site visit declined`,
+      status === "declined" ? "info" : "success"
+    );
   };
 
   const handleResetDemo = () => {
@@ -1097,7 +1633,7 @@ export function BuildLinkApp() {
     setAccounts(INITIAL_ACCOUNTS);
     setActiveAccountId(null);
     setPosts(INITIAL_SOCIAL_POSTS);
-    setFollowedCompanyIds(["cmp-apex", "cmp-horizon"]);
+    setFollowedCompanyIds(["cmp-megakem"]);
     setCompanies(COMPANIES);
     setProducts(PRODUCTS);
     setConversations(INITIAL_CONVERSATIONS);
@@ -1105,7 +1641,7 @@ export function BuildLinkApp() {
     setSiteVisits(INITIAL_SITE_VISITS);
     setReviews(INITIAL_REVIEWS);
     setReminders(INITIAL_REMINDERS);
-    setActiveConversationId(INITIAL_CONVERSATIONS[0].id);
+    setActiveConversationId(INITIAL_CONVERSATIONS[0]?.id ?? "");
     setMessagesSubTab("chats");
     setConfirmResetOpen(false);
     notify("Demo workspace restored to defaults", "info");
@@ -1185,6 +1721,7 @@ export function BuildLinkApp() {
             companyMeta?.serviceIds && companyMeta.serviceIds.length > 0
               ? companyMeta.serviceIds
               : SERVICES.slice(0, 2).map((s) => s.id),
+          offeringType: companyMeta?.offeringType ?? newAccount.offeringType ?? "both",
           verified: false,
           featured: false,
           licenseNumber: newAccount.licenseNumber ?? "Pending CIDA Audit",
@@ -1233,6 +1770,10 @@ export function BuildLinkApp() {
           c.id === updated.companyId ? { ...c, ...companyPatch } : c
         )
       );
+      void updateCompanyProfileInFirestore(updated.companyId, companyPatch);
+    }
+    if (firebaseConfigured) {
+      void syncFirebaseSignIn(updated);
     }
   };
 
@@ -1751,25 +2292,19 @@ export function BuildLinkApp() {
                       </div>
                     </div>
 
-                    {/* Browser / Mobile Push Permission Banner */}
-                    {browserPushState !== "unsupported" && (
+                    {/* Browser / Mobile Push Permission Prompt (only shown until enabled) */}
+                    {browserPushState === "default" && (
                       <div className="my-2 flex items-center justify-between gap-2 rounded-xl border border-teal-100 bg-teal-50/70 px-2.5 py-2 text-[11px]">
                         <span className="font-semibold text-teal-900">
-                          {browserPushState === "granted"
-                            ? "✓ Live device alerts enabled"
-                            : browserPushState === "denied"
-                              ? "Device alerts blocked in browser"
-                              : "Get instant mobile & desktop alerts"}
+                          Get instant mobile &amp; desktop alerts
                         </span>
-                        {browserPushState === "default" && (
-                          <button
-                            type="button"
-                            onClick={() => void handleRequestBrowserPush()}
-                            className="shrink-0 rounded-full bg-teal-700 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-teal-800 cursor-pointer"
-                          >
-                            Enable
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => void handleRequestBrowserPush()}
+                          className="shrink-0 rounded-full bg-teal-700 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-teal-800 cursor-pointer"
+                        >
+                          Enable
+                        </button>
                       </div>
                     )}
 
@@ -2114,6 +2649,10 @@ export function BuildLinkApp() {
             onToggleFollow={(companyId) =>
               requireSignedIn(() => {
                 if (!currentAccount) return;
+                const alreadyFollowing = (
+                  currentAccount.followedCompanyIds ?? []
+                ).includes(companyId);
+                const cmp = companies.find((c) => c.id === companyId);
                 setAccounts((prev) =>
                   prev.map((a) => {
                     if (a.id !== currentAccount.id) return a;
@@ -2124,6 +2663,13 @@ export function BuildLinkApp() {
                     return { ...a, followedCompanyIds: nextList };
                   })
                 );
+                if (!alreadyFollowing && cmp) {
+                  pushNotification(
+                    `Now following ${cmp.name}`,
+                    `You'll see ${cmp.name}'s posts in your Timeline and get notified of updates.`,
+                    "social"
+                  );
+                }
               })
             }
             onToggleLike={(postId) =>
@@ -2142,6 +2688,13 @@ export function BuildLinkApp() {
                   )
                 );
                 void togglePostLikeInFirestore(postId, delta);
+                if (delta === 1 && target) {
+                  pushNotification(
+                    `Liked ${target.authorName}'s post`,
+                    target.headline || target.caption.slice(0, 60),
+                    "social"
+                  );
+                }
               })
             }
             onToggleSave={(postId) =>
@@ -2334,6 +2887,10 @@ export function BuildLinkApp() {
             followedCompanyIds={activeFollowedCompanyIds}
             onToggleFollow={(companyId) => {
               if (!currentAccount) return;
+              const alreadyFollowing = (
+                currentAccount.followedCompanyIds ?? []
+              ).includes(companyId);
+              const cmp = companies.find((c) => c.id === companyId);
               setAccounts((prev) =>
                 prev.map((a) => {
                   if (a.id !== currentAccount.id) return a;
@@ -2344,6 +2901,13 @@ export function BuildLinkApp() {
                   return { ...a, followedCompanyIds: nextList };
                 })
               );
+              if (!alreadyFollowing && cmp) {
+                pushNotification(
+                  `Now following ${cmp.name}`,
+                  `You'll see ${cmp.name}'s posts in your Timeline and get notified of updates.`,
+                  "social"
+                );
+              }
             }}
             externalSearchQuery={deferredSearch}
             onToggleReminder={(id) =>
@@ -2486,7 +3050,7 @@ export function BuildLinkApp() {
                 )}
               >
                 <FileText className="h-3.5 w-3.5" />
-                Quotes &amp; Visits ({visibleQuotes.length})
+                Quotes &amp; Visits ({visibleQuotes.length + visibleSiteVisits.length})
               </button>
               {canAccessCrm && (
                 <button
@@ -2508,9 +3072,12 @@ export function BuildLinkApp() {
             {messagesSubTab === "chats" && (
               <ChatHubView
                 role={role}
+                currentCompanyId={currentAccount?.companyId}
+                currentAccountName={currentAccount?.name}
                 conversations={visibleConversations}
                 activeConversationId={activeConversationId}
                 onSelectConversation={handleSelectConversation}
+                onStartNewChat={() => setActiveTab("discover")}
                 companies={companies}
                 services={SERVICES}
                 products={products}
@@ -2519,6 +3086,9 @@ export function BuildLinkApp() {
                 onCreateQuote={handleCreateQuote}
                 onUpdateQuoteStatus={handleUpdateQuoteStatus}
                 onBookSiteVisit={handleBookSiteVisit}
+                onDeleteMessage={handleDeleteMessage}
+                onDeleteConversation={handleDeleteConversation}
+                onDeleteAllConversations={handleDeleteAllConversations}
               />
             )}
 
@@ -2528,6 +3098,7 @@ export function BuildLinkApp() {
                 quotes={visibleQuotes}
                 siteVisits={visibleSiteVisits}
                 onUpdateQuoteStatus={handleUpdateQuoteStatus}
+                onUpdateSiteVisitStatus={handleUpdateSiteVisitStatus}
                 onOpenChat={(convId) => {
                   handleSelectConversation(convId);
                   setMessagesSubTab("chats");
@@ -2544,11 +3115,12 @@ export function BuildLinkApp() {
                 products={products}
                 services={SERVICES}
                 quotes={visibleQuotes}
-                onChangeLeadStage={(convId, stage: LeadStage) =>
+                onChangeLeadStage={(convId, stage: LeadStage) => {
                   setConversations((prev) =>
                     prev.map((c) => (c.id === convId ? { ...c, stage } : c))
-                  )
-                }
+                  );
+                  void updateConversationStageInFirestore(convId, stage);
+                }}
                 onOpenChat={(convId) => {
                   handleSelectConversation(convId);
                   setMessagesSubTab("chats");
@@ -2880,13 +3452,10 @@ export function BuildLinkApp() {
             </button>
             <button
               type="button"
-              onClick={() => {
-                setMessagesSubTab("chats");
-                setActiveTab("messages");
-              }}
+              onClick={() => handleOpenSupportChat()}
               className="rounded-full bg-[#0c2d5c] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#092246] transition cursor-pointer"
             >
-              Open Chat
+              Support Chat
             </button>
             {role === "admin" && (
               <span
@@ -3225,6 +3794,10 @@ export function BuildLinkApp() {
           defaultSupplierName={
             role === "company" ? currentAccount?.name : undefined
           }
+          defaultSupplierPhone={currentAccount?.phone}
+          defaultSupplierLocation={currentAccount?.city}
+          defaultCompanyId={currentAccount?.companyId}
+          addedByAccountId={currentAccount?.id}
           canSponsor={role === "admin"}
           onClose={() => setAddProductOpen(false)}
           onSubmit={(draft) => {
@@ -3290,9 +3863,17 @@ export function BuildLinkApp() {
           defaultPhone={currentAccount?.phone}
           defaultCategory={supportModalCategory}
           onClose={() => setSupportModalCategory(null)}
-          onSubmitted={(ticketId) => {
-            notify(`Support ticket ${ticketId} submitted`, "info");
+          onSubmitted={(payload) => {
+            handleOpenSupportChat({
+              subject: `${payload.ticketId}: ${payload.subject}`,
+              body: payload.message,
+            });
+            notify(
+              `Support ticket ${payload.ticketId} submitted & added to Support Chat`,
+              "success"
+            );
           }}
+          onOpenSupportChat={() => handleOpenSupportChat()}
         />
       )}
 

@@ -10,13 +10,25 @@ type SupportCategory =
   | "warranty_claim"
   | "report_listing";
 
+export interface SupportSubmissionPayload {
+  ticketId: string;
+  category: SupportCategory;
+  name: string;
+  email: string;
+  phone: string;
+  subject: string;
+  message: string;
+  licenseNumber?: string;
+}
+
 interface SupportRequestModalProps {
   defaultName?: string;
   defaultEmail?: string;
   defaultPhone?: string;
   defaultCategory?: SupportCategory;
   onClose: () => void;
-  onSubmitted?: (ticketId: string, category: SupportCategory) => void;
+  onSubmitted?: (payload: SupportSubmissionPayload) => void;
+  onOpenSupportChat?: () => void;
 }
 
 export function SupportRequestModal({
@@ -26,6 +38,7 @@ export function SupportRequestModal({
   defaultCategory = "general_support",
   onClose,
   onSubmitted,
+  onOpenSupportChat,
 }: SupportRequestModalProps) {
   const [category, setCategory] = useState<SupportCategory>(defaultCategory);
   const [name, setName] = useState(defaultName);
@@ -41,7 +54,19 @@ export function SupportRequestModal({
     if (!name.trim() || !email.trim() || !message.trim()) return;
     const generated = `SM-${Math.floor(100000 + Math.random() * 900000)}`;
     setTicketId(generated);
-    onSubmitted?.(generated, category);
+    onSubmitted?.({
+      ticketId: generated,
+      category,
+      name: name.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      subject:
+        category === "cida_verification"
+          ? `CIDA Verification (${licenseNumber.trim() || "Pending"})`
+          : subject.trim() || "General Support Request",
+      message: message.trim(),
+      licenseNumber: licenseNumber.trim() || undefined,
+    });
   };
 
   return (
@@ -94,13 +119,27 @@ export function SupportRequestModal({
                 Our Sri Lanka support team typically responds within 4 business hours.
               </p>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-full bg-[#0c2d5c] px-6 py-2.5 text-xs font-bold text-white hover:bg-[#092246] cursor-pointer"
-            >
-              Done
-            </button>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {onOpenSupportChat && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenSupportChat();
+                  }}
+                  className="rounded-full bg-teal-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-teal-800 cursor-pointer"
+                >
+                  Open Support Chat
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onClose}
+                className="rounded-full bg-[#0c2d5c] px-6 py-2.5 text-xs font-bold text-white hover:bg-[#092246] cursor-pointer"
+              >
+                Done
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3.5 p-5">

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   BadgeCheck,
   Briefcase,
@@ -65,6 +66,8 @@ export function ContractorCrmView({
   onOpenAddPortfolio,
   onOpenCidaVerification,
 }: ContractorCrmViewProps) {
+  const [draggingLeadId, setDraggingLeadId] = useState<string | null>(null);
+  const [dragOverStage, setDragOverStage] = useState<LeadStage | null>(null);
   const totalPipelineValue = conversations.reduce(
     (sum, c) => sum + c.budgetEstimate,
     0
@@ -208,16 +211,41 @@ export function ContractorCrmView({
 
       {/* Lead CRM Pipeline Board */}
       <section className="space-y-3">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
-          Lead Pipeline (Move stage directly)
-        </h2>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+            Lead Pipeline (Drag cards or use stage selector)
+          </h2>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
           {STAGES.map((stage) => {
             const stageLeads = conversations.filter((c) => c.stage === stage.id);
+            const isDropTarget = dragOverStage === stage.id;
             return (
               <div
                 key={stage.id}
-                className="rounded-2xl border border-slate-200 bg-slate-100/70 p-3 space-y-2.5"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (dragOverStage !== stage.id) setDragOverStage(stage.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverStage === stage.id) setDragOverStage(null);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const leadId =
+                    e.dataTransfer.getData("text/plain") || draggingLeadId;
+                  if (leadId) {
+                    onChangeLeadStage(leadId, stage.id);
+                  }
+                  setDraggingLeadId(null);
+                  setDragOverStage(null);
+                }}
+                className={cn(
+                  "rounded-2xl border p-3 space-y-2.5 transition-colors",
+                  isDropTarget
+                    ? "border-teal-500 bg-teal-50/70 ring-2 ring-teal-500/20"
+                    : "border-slate-200 bg-slate-100/70"
+                )}
               >
                 <div className="flex items-center justify-between">
                   <span
@@ -235,7 +263,7 @@ export function ContractorCrmView({
 
                 {stageLeads.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-slate-300 p-3 text-center text-[11px] text-slate-400">
-                    No leads here
+                    {isDropTarget ? "Drop lead here" : "No leads here"}
                   </p>
                 ) : (
                   stageLeads.map((lead) => {
@@ -243,7 +271,20 @@ export function ContractorCrmView({
                     return (
                       <div
                         key={lead.id}
-                        className="rounded-xl border border-slate-200 bg-white p-3 shadow-xs space-y-2 text-xs"
+                        draggable
+                        onDragStart={(e) => {
+                          setDraggingLeadId(lead.id);
+                          e.dataTransfer.setData("text/plain", lead.id);
+                          e.dataTransfer.effectAllowed = "move";
+                        }}
+                        onDragEnd={() => {
+                          setDraggingLeadId(null);
+                          setDragOverStage(null);
+                        }}
+                        className={cn(
+                          "rounded-xl border border-slate-200 bg-white p-3 shadow-xs space-y-2 text-xs cursor-grab active:cursor-grabbing transition",
+                          draggingLeadId === lead.id && "opacity-50 ring-2 ring-teal-500"
+                        )}
                       >
                         <div>
                           <p className="font-bold text-slate-900">

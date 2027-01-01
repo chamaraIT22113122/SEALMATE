@@ -74,7 +74,7 @@ export const UI_COPY: Record<
       "Find trusted waterproofing pros & the exact membrane system your building needs.",
     discoverSubtitle:
       "Filter by Sri Lanka district & city, compare waterproofing membranes, chat directly with verified contractors, and export itemized LKR PDF quotes.",
-    discoverSearchPlaceholder: "Search PU membranes, roof slabs, bathrooms, SikaTech...",
+    discoverSearchPlaceholder: "Search waterproofing membranes, roof slabs, bathrooms, Megakem...",
     filterByLocation: "Filter by Sri Lanka District & City",
     districtLabel: "District",
     cityLabel: "City / Town",
@@ -166,7 +166,7 @@ export const UI_COPY: Record<
       "நம்பகமான நீர்ப்புகா நிபுணர்கள் மற்றும் சரியான பூச்சு தயாரிப்புகளைக் கண்டறியுங்கள்.",
     discoverSubtitle:
       "மாவட்டம் மற்றும் நகரம் வாரியாக நிபுணர்களைத் தேடுங்கள், நீர்ப்புகா பொருட்களை ஒப்பிடுங்கள், நேரடியாக உரையாடுங்கள்.",
-    discoverSearchPlaceholder: "PU பூச்சுகள், கூரை, குளியலறை, SikaTech தேடுங்கள்...",
+    discoverSearchPlaceholder: "நீர்ப்புகா பூச்சுகள், கூரை, குளியலறை, Megakem தேடுங்கள்...",
     filterByLocation: "இலங்கை மாவட்டம் & நகரம் வாரியாக வடிகட்டுக",
     districtLabel: "மாவட்டம்",
     cityLabel: "நகரம்",

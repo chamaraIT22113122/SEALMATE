@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ImagePlus, PackagePlus, X } from "lucide-react";
+import { FileText, FileUp, ImagePlus, PackagePlus, Trash2, X } from "lucide-react";
 import type {
   ConstructionProduct,
   ProductTier,
@@ -20,6 +20,10 @@ const PRODUCT_IMAGE_PRESETS = [
 interface AddProductModalProps {
   services: ServiceCategory[];
   defaultSupplierName?: string;
+  defaultSupplierPhone?: string;
+  defaultSupplierLocation?: string;
+  defaultCompanyId?: string;
+  addedByAccountId?: string;
   canSponsor?: boolean;
   onClose: () => void;
   onSubmit: (product: Omit<ConstructionProduct, "id">) => void;
@@ -28,6 +32,10 @@ interface AddProductModalProps {
 export function AddProductModal({
   services,
   defaultSupplierName = "",
+  defaultSupplierPhone = "",
+  defaultSupplierLocation = "",
+  defaultCompanyId,
+  addedByAccountId,
   canSponsor = false,
   onClose,
   onSubmit,
@@ -36,6 +44,10 @@ export function AddProductModal({
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
   const [supplierName, setSupplierName] = useState(defaultSupplierName);
+  const [supplierPhone, setSupplierPhone] = useState(defaultSupplierPhone);
+  const [supplierLocation, setSupplierLocation] = useState(
+    defaultSupplierLocation
+  );
   const [tier, setTier] = useState<ProductTier>("standard");
   const [unit, setUnit] = useState("20L Pail");
   const [unitPrice, setUnitPrice] = useState(28500);
@@ -46,10 +58,30 @@ export function AddProductModal({
   const [specsText, setSpecsText] = useState(
     "UV-resistant elastomeric film\nCrack-bridging up to 2mm\nLow-VOC tropical grade"
   );
+  // TDS fields
+  const [tdsUrl, setTdsUrl] = useState("");
+  const [tdsFileName, setTdsFileName] = useState("");
+  const [tdsChemistry, setTdsChemistry] = useState(
+    "Acrylic Elastomeric Waterproofing Membrane"
+  );
+  const [tdsCoats, setTdsCoats] = useState(2);
+  const [tdsCuringTime, setTdsCuringTime] = useState(
+    "4–6 hrs recoat • 48 hrs full cure"
+  );
+  const [tdsUvResistant, setTdsUvResistant] = useState(true);
+  const [tdsPotableSafe, setTdsPotableSafe] = useState(false);
+  const [tdsNegativePressure, setTdsNegativePressure] = useState(false);
+  const [extraSystemIds, setExtraSystemIds] = useState<string[]>([]);
   const [imageUrl, setImageUrl] = useState(PRODUCT_IMAGE_PRESETS[0].url);
   const [inStock, setInStock] = useState(true);
   const [sponsored, setSponsored] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const toggleExtraSystem = (id: string) => {
+    setExtraSystemIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,15 +90,26 @@ export function AddProductModal({
       setError("Product name and brand are required.");
       return;
     }
+    if (!tdsChemistry.trim()) {
+      setError("TDS Chemistry / System Type is required for calculator recommendations.");
+      return;
+    }
     const specs = specsText
       .split("\n")
       .map((s) => s.trim())
       .filter(Boolean);
+    const suitableSystemIds = Array.from(
+      new Set([serviceId, ...extraSystemIds].filter(Boolean))
+    );
     onSubmit({
       serviceId,
       name: name.trim(),
       brand: brand.trim(),
       supplierName: supplierName.trim() || "SealMate Verified Supplier",
+      supplierPhone: supplierPhone.trim() || undefined,
+      supplierLocation: supplierLocation.trim() || undefined,
+      companyId: defaultCompanyId,
+      addedByAccountId,
       tier,
       unit: unit.trim() || "Unit",
       unitPrice: Math.max(100, Number.isFinite(unitPrice) ? unitPrice : 1000),
@@ -85,6 +128,17 @@ export function AddProductModal({
       inStock,
       sponsored: canSponsor ? sponsored : false,
       imageUrl,
+      tds: {
+        tdsUrl: tdsUrl.trim() || undefined,
+        tdsFileName: tdsFileName || undefined,
+        chemistry: tdsChemistry.trim(),
+        recommendedCoats: Math.max(1, Math.min(5, Math.floor(tdsCoats) || 2)),
+        curingTime: tdsCuringTime.trim() || undefined,
+        uvResistant: tdsUvResistant,
+        potableWaterSafe: tdsPotableSafe,
+        negativePressureRated: tdsNegativePressure,
+        suitableSystemIds,
+      },
     });
   };
 
@@ -140,7 +194,7 @@ export function AddProductModal({
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g., SikaFill-300 Elastomeric PU"
+                placeholder="e.g., MEGAKEM Megaproof Ultra"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none"
               />
             </div>
@@ -155,7 +209,7 @@ export function AddProductModal({
                 required
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
-                placeholder="e.g., Sika, Fosroc, Mapei, Dr. Fixit"
+                placeholder="e.g., MEGAKEM"
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none"
               />
             </div>
@@ -319,6 +373,200 @@ export function AddProductModal({
                     </option>
                   ))}
                 </select>
+              </div>
+            </div>
+          </div>
+
+          {/* TDS & Store Info */}
+          <div className="rounded-2xl border border-teal-200/80 bg-teal-50/40 p-3.5 space-y-3">
+            <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-teal-800">
+              <FileText className="h-3.5 w-3.5" />
+              Technical Data Sheet (TDS) — Used by Calculator
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label htmlFor="prod-tds-chem" className="block text-xs font-bold text-slate-700">
+                  TDS Chemistry / System Type *
+                </label>
+                <input
+                  id="prod-tds-chem"
+                  type="text"
+                  required
+                  value={tdsChemistry}
+                  onChange={(e) => setTdsChemistry(e.target.value)}
+                  placeholder="e.g., 2K Polymer Cementitious Slurry"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="prod-tds-url" className="block text-xs font-bold text-slate-700">
+                  Attach TDS (Upload PDF or Paste Link)
+                </label>
+                <div className="flex items-center gap-2">
+                  <label className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3 py-2 text-xs font-bold text-white hover:bg-teal-800 cursor-pointer">
+                    <FileUp className="h-3.5 w-3.5" />
+                    Upload TDS
+                    <input
+                      type="file"
+                      accept=".pdf,application/pdf,image/*"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.size > 2 * 1024 * 1024) {
+                          setError("TDS file must be under 2 MB (or paste a Google Drive / web PDF link instead).");
+                          return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === "string") {
+                            setTdsUrl(reader.result);
+                            setTdsFileName(file.name);
+                            setError(null);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                      className="sr-only"
+                    />
+                  </label>
+                  {tdsFileName ? (
+                    <div className="flex-1 min-w-0 flex items-center justify-between gap-2 rounded-xl border border-teal-200 bg-white px-3 py-1.5 text-xs text-teal-900">
+                      <span className="truncate font-semibold">{tdsFileName}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTdsFileName("");
+                          setTdsUrl("");
+                        }}
+                        aria-label="Remove uploaded TDS file"
+                        className="text-slate-400 hover:text-rose-600 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <input
+                      id="prod-tds-url"
+                      type="url"
+                      value={tdsUrl}
+                      onChange={(e) => setTdsUrl(e.target.value)}
+                      placeholder="https://.../product-tds.pdf"
+                      className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <label htmlFor="prod-tds-coats" className="block text-xs font-bold text-slate-700">
+                  Recommended Coats
+                </label>
+                <input
+                  id="prod-tds-coats"
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={tdsCoats}
+                  onChange={(e) => setTdsCoats(Number(e.target.value) || 2)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <label htmlFor="prod-tds-cure" className="block text-xs font-bold text-slate-700">
+                  Curing / Recoat Time
+                </label>
+                <input
+                  id="prod-tds-cure"
+                  type="text"
+                  value={tdsCuringTime}
+                  onChange={(e) => setTdsCuringTime(e.target.value)}
+                  placeholder="4–6 hrs recoat • 48 hrs flood test"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
+                />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-3 text-xs text-slate-700">
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={tdsUvResistant}
+                  onChange={(e) => setTdsUvResistant(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-teal-700"
+                />
+                UV Resistant (Roofs/Terraces)
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={tdsPotableSafe}
+                  onChange={(e) => setTdsPotableSafe(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-teal-700"
+                />
+                Potable Water Safe (Tanks)
+              </label>
+              <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={tdsNegativePressure}
+                  onChange={(e) => setTdsNegativePressure(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-teal-700"
+                />
+                Negative Pressure Rated (Basements)
+              </label>
+            </div>
+            <div className="space-y-1">
+              <span className="block text-[11px] font-bold text-slate-600">
+                Also Suitable For (TDS-Approved Systems):
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {services
+                  .filter((s) => s.id !== serviceId)
+                  .map((s) => {
+                    const active = extraSystemIds.includes(s.id);
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => toggleExtraSystem(s.id)}
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-semibold border transition cursor-pointer ${
+                          active
+                            ? "border-teal-700 bg-teal-700 text-white"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
+                        }`}
+                      >
+                        {s.name}
+                      </button>
+                    );
+                  })}
+              </div>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div className="space-y-1">
+                <label htmlFor="prod-sup-phone" className="block text-xs font-bold text-slate-700">
+                  Where to Buy — Phone / WhatsApp
+                </label>
+                <input
+                  id="prod-sup-phone"
+                  type="text"
+                  value={supplierPhone}
+                  onChange={(e) => setSupplierPhone(e.target.value)}
+                  placeholder="+94 77 123 4567"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="prod-sup-loc" className="block text-xs font-bold text-slate-700">
+                  Store / Outlet Location
+                </label>
+                <input
+                  id="prod-sup-loc"
+                  type="text"
+                  value={supplierLocation}
+                  onChange={(e) => setSupplierLocation(e.target.value)}
+                  placeholder="Colombo / Nawala / Kandy"
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
+                />
               </div>
             </div>
           </div>

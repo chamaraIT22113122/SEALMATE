@@ -18,6 +18,10 @@ interface QuotesCompareViewProps {
   quotes: ProjectQuote[];
   siteVisits: SiteVisit[];
   onUpdateQuoteStatus: (quoteId: string, status: "accepted" | "declined") => void;
+  onUpdateSiteVisitStatus?: (
+    visit: SiteVisit,
+    status: "confirmed" | "declined" | "completed"
+  ) => void;
   onOpenChat: (conversationId: string) => void;
   onNotify?: (message: string, tone?: "success" | "info" | "warning") => void;
 }
@@ -27,10 +31,12 @@ export function QuotesCompareView({
   quotes,
   siteVisits,
   onUpdateQuoteStatus,
+  onUpdateSiteVisitStatus,
   onOpenChat,
   onNotify,
 }: QuotesCompareViewProps) {
   const canDecideQuote = role === "homeowner" || role === "admin";
+  const canManageVisit = role === "company" || role === "admin";
   return (
     <div className="space-y-6 pb-8">
       <div>
@@ -182,21 +188,105 @@ export function QuotesCompareView({
           {siteVisits.map((visit) => (
             <div
               key={visit.id}
-              className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs"
+              className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs"
             >
-              <div className="space-y-1">
-                <p className="font-bold text-slate-900">{visit.companyName}</p>
-                <p className="text-slate-600">
-                  {visit.date} • {visit.timeSlot}
-                </p>
-                <p className="text-slate-500 inline-flex items-center gap-1">
-                  <MapPin className="h-3.5 w-3.5 text-teal-700" />
-                  {visit.address}
-                </p>
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <p className="font-bold text-slate-900">{visit.companyName}</p>
+                  <p className="text-slate-600">
+                    {visit.date} • {visit.timeSlot}
+                  </p>
+                  <p className="text-slate-500 inline-flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5 text-teal-700" />
+                    {visit.address}
+                  </p>
+                </div>
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase",
+                    visit.status === "confirmed"
+                      ? "bg-emerald-100 text-emerald-700"
+                      : visit.status === "completed"
+                        ? "bg-sky-100 text-sky-700"
+                        : visit.status === "declined"
+                          ? "bg-rose-100 text-rose-700"
+                          : "bg-amber-100 text-amber-800"
+                  )}
+                >
+                  {visit.status}
+                </span>
               </div>
-              <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
-                {visit.status}
-              </span>
+
+              {/* 3-Step Visual Visit Progress Bar */}
+              {visit.status !== "declined" && (
+                <div className="flex items-center gap-1.5 text-[10px] font-bold">
+                  {(["requested", "confirmed", "completed"] as const).map(
+                    (step, idx) => {
+                      const stepOrder = { requested: 0, confirmed: 1, completed: 2 };
+                      const currentIdx = stepOrder[visit.status as keyof typeof stepOrder] ?? 0;
+                      const reached = idx <= currentIdx;
+                      return (
+                        <div key={step} className="flex-1 space-y-1">
+                          <div
+                            className={cn(
+                              "h-1.5 rounded-full transition-colors",
+                              reached ? "bg-teal-600" : "bg-slate-200"
+                            )}
+                          />
+                          <span
+                            className={cn(
+                              "block capitalize",
+                              reached ? "text-teal-800" : "text-slate-400"
+                            )}
+                          >
+                            {step}
+                          </span>
+                        </div>
+                      );
+                    }
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-2.5">
+                <button
+                  type="button"
+                  onClick={() => onOpenChat(visit.conversationId)}
+                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  Open Chat
+                </button>
+                {canManageVisit && onUpdateSiteVisitStatus && visit.status === "requested" && (
+                  <div className="ml-auto flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSiteVisitStatus(visit, "confirmed")}
+                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-500 cursor-pointer"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateSiteVisitStatus(visit, "declined")}
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                    >
+                      <XCircle className="h-3.5 w-3.5" />
+                      Decline
+                    </button>
+                  </div>
+                )}
+                {canManageVisit && onUpdateSiteVisitStatus && visit.status === "confirmed" && (
+                  <button
+                    type="button"
+                    onClick={() => onUpdateSiteVisitStatus(visit, "completed")}
+                    className="ml-auto inline-flex items-center gap-1 rounded-lg bg-sky-600 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-sky-500 cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Mark Completed
+                  </button>
+                )}
+              </div>
             </div>
           ))}
         </div>

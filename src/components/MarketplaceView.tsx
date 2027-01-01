@@ -82,6 +82,9 @@ export function MarketplaceView({
   const [selectedServiceId, setSelectedServiceId] = useState<string>("all");
   const [selectedDistrictId, setSelectedDistrictId] = useState<string>("all");
   const [selectedCity, setSelectedCity] = useState<string>("all");
+  const [offeringFilter, setOfferingFilter] = useState<
+    "all" | "products" | "services"
+  >("all");
   const [searchQuery, setSearchQuery] = useState("");
   const effectiveSearch = (searchQuery.trim() || externalSearchQuery.trim()).toLowerCase();
   const [verifiedOnly, setVerifiedOnly] = useState(false);
@@ -108,6 +111,12 @@ export function MarketplaceView({
   const filteredCompanies = useMemo(() => {
     return companies
       .filter((c) => {
+        if (offeringFilter === "products" && c.offeringType === "services") {
+          return false;
+        }
+        if (offeringFilter === "services" && c.offeringType === "products") {
+          return false;
+        }
         if (selectedServiceId !== "all" && !c.serviceIds.includes(selectedServiceId)) {
           return false;
         }
@@ -150,6 +159,7 @@ export function MarketplaceView({
       .sort((a, b) => Number(b.featured) - Number(a.featured) || b.rating - a.rating);
   }, [
     companies,
+    offeringFilter,
     selectedServiceId,
     verifiedOnly,
     selectedDistrictId,
@@ -365,10 +375,33 @@ export function MarketplaceView({
 
       {/* Horizontal Service Categories Strip */}
       <section className="space-y-2.5">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
             {t.waterproofingSystems}
           </h2>
+          <div className="inline-flex rounded-full border border-slate-200 bg-white p-0.5 text-[11px] font-bold">
+            {(
+              [
+                { id: "all", label: "All Pros" },
+                { id: "products", label: "Product Suppliers" },
+                { id: "services", label: "Service Contractors" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setOfferingFilter(opt.id)}
+                className={cn(
+                  "rounded-full px-3 py-1 transition cursor-pointer",
+                  offeringFilter === opt.id
+                    ? "bg-teal-700 text-white shadow-2xs"
+                    : "text-slate-600 hover:text-slate-900"
+                )}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
           {selectedServiceId !== "all" && (
             <button
               type="button"
@@ -694,23 +727,38 @@ export function MarketplaceView({
                       {company.city}
                     </span>
                     <span>• {company.yearsExperience} yrs exp</span>
-                    <span>• {company.completedProjects} jobs</span>
+                    {company.offeringType !== "products" && (
+                      <span>• {company.completedProjects} jobs</span>
+                    )}
                   </div>
 
-                  {/* Service Tags */}
+                  {/* Offering & Service Tags */}
                   <div className="flex flex-wrap gap-1.5">
-                    {company.serviceIds.map((sid) => {
-                      const srv = serviceById[sid];
-                      if (!srv) return null;
-                      return (
-                        <span
-                          key={sid}
-                          className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
-                        >
-                          {srv.name}
-                        </span>
-                      );
-                    })}
+                    {company.offeringType === "products" ? (
+                      <span className="rounded-md bg-teal-50 border border-teal-200 px-2 py-0.5 text-[11px] font-bold text-teal-800">
+                        Products Supplier
+                      </span>
+                    ) : (
+                      <>
+                        {company.offeringType === "services" && (
+                          <span className="rounded-md bg-sky-50 border border-sky-200 px-2 py-0.5 text-[11px] font-bold text-sky-800">
+                            Services Only
+                          </span>
+                        )}
+                        {company.serviceIds.map((sid) => {
+                          const srv = serviceById[sid];
+                          if (!srv) return null;
+                          return (
+                            <span
+                              key={sid}
+                              className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                            >
+                              {srv.name}
+                            </span>
+                          );
+                        })}
+                      </>
+                    )}
                   </div>
                 </div>
               </div>

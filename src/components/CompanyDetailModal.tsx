@@ -105,7 +105,12 @@ export function CompanyDetailModal({
   onCalculate,
   onAddReview,
 }: CompanyDetailModalProps) {
-  const [activeTab, setActiveTab] = useState<ProfileTab>("portfolio");
+  const offeringType = company.offeringType ?? "both";
+  const showServices = offeringType !== "products";
+  const showProducts = offeringType !== "services";
+  const [activeTab, setActiveTab] = useState<ProfileTab>(
+    showServices ? "portfolio" : "products"
+  );
   const [tierFilter, setTierFilter] = useState<ProductTier | "all">("all");
   const [helpfulReviewIds, setHelpfulReviewIds] = useState<string[]>([]);
 
@@ -327,14 +332,20 @@ export function CompanyDetailModal({
               [
                 [
                   "portfolio",
-                  `Overview & Portfolio (${company.portfolio.length})`,
+                  showServices
+                    ? `Overview & Portfolio (${company.portfolio.length})`
+                    : "About Company",
                   Briefcase,
                 ],
-                [
-                  "products",
-                  `Products & Pricing (${companyProducts.length})`,
-                  Package,
-                ],
+                ...(showProducts
+                  ? [
+                      [
+                        "products",
+                        `Products & Pricing (${companyProducts.length})`,
+                        Package,
+                      ] as const,
+                    ]
+                  : []),
                 [
                   "reviews",
                   `Ratings & Reviews (${companyReviews.length})`,
@@ -376,31 +387,34 @@ export function CompanyDetailModal({
                 <p className="text-sm text-slate-700 leading-relaxed">
                   {company.description}
                 </p>
-                <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                  {companyServices.map((srv) => (
-                    <span
-                      key={srv.id}
-                      className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50/80 px-3 py-1 text-[11px] font-bold text-teal-800"
-                    >
-                      <CheckCircle2 className="h-3 w-3 text-teal-600" />
-                      {srv.name}
-                    </span>
-                  ))}
-                </div>
+                {showServices && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    {companyServices.map((srv) => (
+                      <span
+                        key={srv.id}
+                        className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50/80 px-3 py-1 text-[11px] font-bold text-teal-800"
+                      >
+                        <CheckCircle2 className="h-3 w-3 text-teal-600" />
+                        {srv.name}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {/* Detailed Portfolio Projects — Strictly WITHOUT Price */}
-              <section className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-800">
-                      Completed Waterproofing Portfolio
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Verified technical case studies showing diagnosis, executed layer system, warranty &amp; test proof.
-                    </p>
+              {/* Detailed Portfolio Projects — Strictly WITHOUT Price (hidden for Products-only companies) */}
+              {showServices && (
+                <section className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-800">
+                        Completed Waterproofing Portfolio
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Verified technical case studies showing diagnosis, executed layer system, warranty &amp; test proof.
+                      </p>
+                    </div>
                   </div>
-                </div>
 
                 {company.portfolio.length === 0 ? (
                   <p className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500">
@@ -557,11 +571,12 @@ export function CompanyDetailModal({
                   </div>
                 )}
               </section>
+              )}
             </div>
           )}
 
           {/* TAB 2: ALL COMPANY PRODUCTS — FULL DETAILS, COVERAGE, SPECS & LKR PRICE */}
-          {activeTab === "products" && (
+          {activeTab === "products" && showProducts && (
             <div className="space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>

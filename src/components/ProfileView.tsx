@@ -131,6 +131,30 @@ export function ProfileView({
     [companies, followedCompanyIds]
   );
 
+  // Facebook-style personal timeline: user's own posts + posts from followed accounts
+  const timelinePosts = useMemo(() => {
+    const followedNames = new Set(
+      followedCompanies.map((c) => c.name.trim().toLowerCase())
+    );
+    return posts.filter((p) => {
+      const isMine =
+        p.authorId === account.id ||
+        (account.companyId && p.companyId === account.companyId) ||
+        p.authorName.toLowerCase() === account.name.toLowerCase();
+      if (isMine) return true;
+      if (p.companyId && followedCompanyIds.includes(p.companyId)) return true;
+      if (followedNames.has(p.authorName.trim().toLowerCase())) return true;
+      return false;
+    });
+  }, [
+    posts,
+    account.id,
+    account.companyId,
+    account.name,
+    followedCompanyIds,
+    followedCompanies,
+  ]);
+
   const myProducts = useMemo(
     () =>
       account.role === "company"
@@ -195,17 +219,28 @@ export function ProfileView({
     setPostImages([]);
   };
 
+  const companyOffering =
+    linkedCompany?.offeringType ?? account.offeringType ?? "both";
+  const showCompanyPortfolio =
+    account.role === "company" && companyOffering !== "products";
+  const showCompanyProducts =
+    account.role === "company" && companyOffering !== "services";
+
   const profileTabs: { id: ProfileTab; label: string; count?: number }[] = [
-    { id: "timeline", label: "Timeline", count: myPosts.length },
+    { id: "timeline", label: "Timeline", count: timelinePosts.length },
     { id: "about", label: "About" },
     { id: "following", label: "Following", count: followedCompanies.length },
-    ...(account.role === "company"
+    ...(showCompanyPortfolio
       ? [
           {
             id: "portfolio" as ProfileTab,
             label: "Portfolio",
             count: linkedCompany?.portfolio.length ?? 0,
           },
+        ]
+      : []),
+    ...(showCompanyProducts
+      ? [
           {
             id: "products" as ProfileTab,
             label: "Products",
@@ -299,6 +334,15 @@ export function ProfileView({
                   >
                     {roleLabel(account.role)}
                   </span>
+                  {account.role === "company" && (
+                    <span className="rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-700">
+                      {companyOffering === "products"
+                        ? "Products Only"
+                        : companyOffering === "services"
+                          ? "Services Only"
+                          : "Products & Services"}
+                    </span>
+                  )}
                 </div>
                 <p className="text-xs text-slate-600 max-w-xl">
                   {linkedCompany?.tagline || account.bio || "Welcome to my SealMate profile."}
@@ -318,25 +362,25 @@ export function ProfileView({
 
             {/* Action Buttons */}
             <div className="flex flex-wrap items-center gap-2 pb-1">
-              {account.role === "company" && (
-                <>
-                  <button
-                    type="button"
-                    onClick={onOpenAddPortfolio}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#0c2d5c] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#092246] transition cursor-pointer"
-                  >
-                    <FolderPlus className="h-3.5 w-3.5 text-amber-400" />
-                    Add Portfolio
-                  </button>
-                  <button
-                    type="button"
-                    onClick={onOpenAddProduct}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-teal-800 transition cursor-pointer"
-                  >
-                    <PackagePlus className="h-3.5 w-3.5" />
-                    Add Product
-                  </button>
-                </>
+              {showCompanyPortfolio && (
+                <button
+                  type="button"
+                  onClick={onOpenAddPortfolio}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#0c2d5c] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#092246] transition cursor-pointer"
+                >
+                  <FolderPlus className="h-3.5 w-3.5 text-amber-400" />
+                  Add Portfolio
+                </button>
+              )}
+              {showCompanyProducts && (
+                <button
+                  type="button"
+                  onClick={onOpenAddProduct}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-bold text-white hover:bg-teal-800 transition cursor-pointer"
+                >
+                  <PackagePlus className="h-3.5 w-3.5" />
+                  Add Product
+                </button>
               )}
               <button
                 type="button"
@@ -537,18 +581,35 @@ export function ProfileView({
               </div>
             </form>
 
-            {/* User's Own Timeline Posts */}
-            {myPosts.length === 0 ? (
+            {/* Timeline Posts (Own Posts + Followed Accounts, Facebook-style) */}
+            {timelinePosts.length === 0 ? (
               <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center space-y-2">
                 <p className="text-sm font-bold text-slate-800">
                   No posts on your timeline yet
                 </p>
                 <p className="text-xs text-slate-500">
-                  Share your first project update, question, or completed waterproofing photo above!
+                  Share an update above or follow waterproofing companies to see their latest posts here!
                 </p>
               </div>
             ) : (
-              myPosts.map((post) => (
+              timelinePosts.map((post) => {
+                const isOwnPost =
+                  post.authorId === account.id ||
+                  (Boolean(account.companyId) &&
+                    post.companyId === account.companyId) ||
+                  post.authorName.toLowerCase() === account.name.toLowerCase();
+                const postCompany = post.companyId
+                  ? companies.find((c) => c.id === post.companyId)
+                  : companies.find(
+                      (c) =>
+                        c.name.trim().toLowerCase() ===
+                        post.authorName.trim().toLowerCase()
+                    );
+                const postAvatarUrl = isOwnPost
+                  ? effectiveAvatar
+                  : post.authorLogoUrl || postCompany?.logoUrl;
+
+                return (
                 <article
                   key={post.id}
                   className="rounded-3xl border border-slate-200/80 bg-white shadow-xs overflow-hidden"
@@ -557,9 +618,9 @@ export function ProfileView({
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-3">
                         <div className="h-10 w-10 shrink-0 rounded-full overflow-hidden">
-                          {effectiveAvatar ? (
+                          {postAvatarUrl ? (
                             <img
-                              src={effectiveAvatar}
+                              src={postAvatarUrl}
                               alt={post.authorName}
                               className="h-full w-full object-cover"
                             />
@@ -575,39 +636,49 @@ export function ProfileView({
                           )}
                         </div>
                         <div>
-                          <p className="text-sm font-bold text-slate-900">
-                            {post.authorName}
-                          </p>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-sm font-bold text-slate-900">
+                              {post.authorName}
+                            </p>
+                            {!isOwnPost && (
+                              <span className="inline-flex items-center gap-0.5 rounded-full bg-teal-50 border border-teal-200 px-2 py-0.5 text-[10px] font-bold text-teal-700">
+                                <UserCheck className="h-2.5 w-2.5" />
+                                Following
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[11px] text-slate-500">
                             {post.location} • {post.timeAgo}
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-1.5">
-                        {onTogglePinPost && (
+                      {isOwnPost && (
+                        <div className="flex items-center gap-1.5">
+                          {onTogglePinPost && (
+                            <button
+                              type="button"
+                              onClick={() => onTogglePinPost(post.id)}
+                              className={cn(
+                                "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer",
+                                post.pinned
+                                  ? "border-amber-300 bg-amber-50 text-amber-800"
+                                  : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                              )}
+                            >
+                              <Pin className="h-3 w-3" />
+                              {post.pinned ? "Pinned" : "Pin"}
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => onTogglePinPost(post.id)}
-                            className={cn(
-                              "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer",
-                              post.pinned
-                                ? "border-amber-300 bg-amber-50 text-amber-800"
-                                : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
-                            )}
+                            onClick={() => onDeletePost(post.id)}
+                            className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100 cursor-pointer"
                           >
-                            <Pin className="h-3 w-3" />
-                            {post.pinned ? "Pinned" : "Pin"}
+                            <Trash2 className="h-3 w-3" />
+                            Delete
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => onDeletePost(post.id)}
-                          className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100 cursor-pointer"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                          Delete
-                        </button>
-                      </div>
+                        </div>
+                      )}
                     </div>
 
                     <div>
@@ -751,7 +822,8 @@ export function ProfileView({
                     </div>
                   </div>
                 </article>
-              ))
+                );
+              })
             )}
           </div>
         </div>
@@ -877,7 +949,7 @@ export function ProfileView({
       )}
 
       {/* PORTFOLIO TAB (Company) */}
-      {tab === "portfolio" && account.role === "company" && (
+      {tab === "portfolio" && showCompanyPortfolio && (
         <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-extrabold text-slate-900">
@@ -940,7 +1012,7 @@ export function ProfileView({
       )}
 
       {/* PRODUCTS TAB (Company) */}
-      {tab === "products" && account.role === "company" && (
+      {tab === "products" && showCompanyProducts && (
         <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">

@@ -32,6 +32,7 @@ import {
 import { registerFirebaseAccount } from "@/lib/firebase-sync";
 import type { Language } from "@/lib/i18n";
 import type {
+  CompanyOfferingType,
   ConstructionCompany,
   UserAccount,
   UserRole,
@@ -49,6 +50,7 @@ export default function RegisterPage() {
   const [districtId, setDistrictId] = useState("colombo");
   const [city, setCity] = useState("Colombo 05 - Nawala / Havelock");
   const [licenseNumber, setLicenseNumber] = useState("");
+  const [offeringType, setOfferingType] = useState<CompanyOfferingType>("both");
   const [yearsExperience, setYearsExperience] = useState(5);
   const [tagline, setTagline] = useState("");
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(() =>
@@ -158,6 +160,7 @@ export default function RegisterPage() {
       twoFactorEnabled: false,
       defaultMaterialTier: "standard",
       companyId,
+      offeringType: role === "company" ? offeringType : undefined,
       licenseNumber: licenseNumber.trim() || undefined,
       createdAt: new Date().toISOString().slice(0, 10),
       notifications: {
@@ -197,6 +200,7 @@ export default function RegisterPage() {
           selectedServiceIds.length > 0
             ? selectedServiceIds
             : SERVICES.slice(0, 2).map((s) => s.id),
+        offeringType,
         verified: false,
         featured: false,
         licenseNumber: newAccount.licenseNumber ?? "Pending CIDA Audit",
@@ -471,29 +475,60 @@ export default function RegisterPage() {
 
             <div className="space-y-1.5">
               <span className="block text-xs font-bold text-slate-700">
-                {isSi ? "ඔබ සපයන සේවාවන්" : "Services Offered"}
+                {isSi ? "ඔබේ ආයතනය සපයන්නේ" : "What does your company offer?"}
               </span>
-              <div className="flex flex-wrap gap-1.5">
-                {SERVICES.map((srv) => {
-                  const selected = selectedServiceIds.includes(srv.id);
-                  return (
-                    <button
-                      key={srv.id}
-                      type="button"
-                      onClick={() => toggleService(srv.id)}
-                      className={cn(
-                        "rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer",
-                        selected
-                          ? "border-teal-600 bg-teal-700 text-white"
-                          : "border-slate-200 bg-white text-slate-600 hover:border-teal-300"
-                      )}
-                    >
-                      {srv.name}
-                    </button>
-                  );
-                })}
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: "both", label: "Products & Services" },
+                    { id: "products", label: "Products Only" },
+                    { id: "services", label: "Services Only" },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setOfferingType(opt.id)}
+                    className={cn(
+                      "rounded-xl border px-2 py-2 text-[11px] font-bold transition cursor-pointer",
+                      offeringType === opt.id
+                        ? "border-teal-600 bg-teal-700 text-white shadow-2xs"
+                        : "border-slate-200 bg-white text-slate-700 hover:border-teal-300"
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
             </div>
+
+            {offeringType !== "products" && (
+              <div className="space-y-1.5">
+                <span className="block text-xs font-bold text-slate-700">
+                  {isSi ? "ඔබ සපයන සේවාවන්" : "Services Offered"}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {SERVICES.map((srv) => {
+                    const selected = selectedServiceIds.includes(srv.id);
+                    return (
+                      <button
+                        key={srv.id}
+                        type="button"
+                        onClick={() => toggleService(srv.id)}
+                        className={cn(
+                          "rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer",
+                          selected
+                            ? "border-teal-600 bg-teal-700 text-white"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-teal-300"
+                        )}
+                      >
+                        {srv.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         )}
 

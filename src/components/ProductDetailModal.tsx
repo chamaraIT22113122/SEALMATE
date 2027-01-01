@@ -3,6 +3,8 @@
 import {
   Calculator,
   CheckCircle2,
+  ExternalLink,
+  FileText,
   MessageSquare,
   Package,
   ShieldCheck,
@@ -131,9 +133,30 @@ export function ProductDetailModal({
 
           {/* Technical Highlights */}
           <div className="space-y-2">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Technical Specifications
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Technical Specifications &amp; TDS
+              </h3>
+              {product.tds?.tdsUrl && (
+                <a
+                  href={product.tds.tdsUrl}
+                  target={product.tds.tdsUrl.startsWith("data:") ? undefined : "_blank"}
+                  rel={product.tds.tdsUrl.startsWith("data:") ? undefined : "noopener noreferrer"}
+                  download={product.tds.tdsUrl.startsWith("data:") ? (product.tds.tdsFileName || `${product.name}-TDS.pdf`) : undefined}
+                  className="inline-flex items-center gap-1 rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-[11px] font-bold text-teal-800 hover:bg-teal-100"
+                >
+                  <FileText className="h-3 w-3" />
+                  {product.tds.tdsFileName ? "Download TDS" : "Official TDS"}
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </div>
+            {product.tds?.chemistry && (
+              <p className="text-xs text-slate-700 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100">
+                <span className="font-bold">TDS Chemistry:</span> {product.tds.chemistry}
+                {product.tds.curingTime ? ` • ${product.tds.curingTime}` : ""}
+              </p>
+            )}
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {product.specs.map((spec) => (
                 <li

@@ -24,6 +24,7 @@ rules_version = '2';
 //   - verified: bool (required, must be false on self-registration, immutable for non-admins)
 //   - twoFactorEnabled: bool (optional)
 //   - defaultMaterialTier: string (optional, enum: 'economy' | 'standard' | 'premium')
+//   - offeringType: string (optional, enum: 'products' | 'services' | 'both')
 //   - companyId: string (optional, 1..128 chars, immutable for non-admins on update)
 //   - licenseNumber: string (optional, 0..80 chars)
 //   - deactivatedAt: timestamp | ISO date string (optional)
@@ -56,7 +57,9 @@ rules_version = '2';
 //   - reviewCount: number (optional, 0..1000000)
 //   - completedProjects: number (optional, 0..1000000)
 //   - whatsappPhone: string (optional, 0..30 chars)
+//   - offeringType: string (optional, enum: 'products' | 'services' | 'both')
 //   - coverColor: string (optional, 0..100 chars)
+//   - coverImageUrl: string (optional, http/https/data URL or empty, <= 200000 chars)
 //   - logoUrl: string (optional, valid http/https URL, <= 2048 chars)
 //   - portfolio: list<map> (optional, <= 30 items)
 //   - createdAt: timestamp | ISO date string (optional, immutable)
@@ -155,11 +158,13 @@ rules_version = '2';
 //   - quoteId: string (optional, 1..128 chars)
 //   - siteVisit: map (optional)
 //   - attachmentName: string (optional, 1..255 chars)
+//   - attachmentUrl: string (optional, http/https/data URL or empty, <= 200000 chars)
+//   - audioUrl: string (optional, http/https/data URL or empty, <= 200000 chars)
 //   - voiceDurationSec: number (optional, 0..600)
 //   - locationCoords: map (optional)
 //   - briefSummary: map (optional)
 //   - timestamp: timestamp | ISO date string (required)
-//   NOTE: Messages are immutable after creation (no client update; admin-only delete).
+//   NOTE: Messages are immutable after creation (no client update; active participants or admin may delete).
 //
 // Collection: quotes
 // Document ID: {quoteId}
@@ -295,10 +300,31 @@ service cloud.firestore {
         get(/databases/$(database)/documents/companies/$(companyId)).data.ownerId == request.auth.uid;
     }
 
+    function isConversationCompanyParticipant(convData) {
+      return isAuthenticated() && (
+        convData.companyOwnerId == request.auth.uid ||
+        (
+          isCompanyUser() &&
+          'companyId' in currentUserData() &&
+          ownsCompanyById(currentUserData().companyId) &&
+          convData.companyId == currentUserData().companyId
+        ) ||
+        (
+          isCompanyUser() &&
+          'companyId' in currentUserData() &&
+          (
+            ownsCompanyById(currentUserData().companyId) ||
+            !exists(/databases/$(database)/documents/companies/$(currentUserData().companyId))
+          ) &&
+          convData.companyOwnerId == ('company:' + currentUserData().companyId)
+        )
+      );
+    }
+
     function isConversationParticipant(convData) {
       return isAuthenticated() && (
         convData.homeownerId == request.auth.uid ||
-        convData.companyOwnerId == request.auth.uid
+        isConversationCompanyParticipant(convData)
       );
     }
 
@@ -352,7 +378,8 @@ service cloud.firestore {
           val.matches("^https://.*") ||
           val.matches("^http://.*") ||
           val.matches("^data:image/.*") ||
-          val.matches("^data:application/pdf;.*")
+          val.matches("^data:application/pdf;.*") ||
+          val.matches("^data:audio/.*")
         );
     }
 
@@ -424,7 +451,7 @@ service cloud.firestore {
           'initials', 'avatarGradient', 'avatarUrl', 'coverUrl',
           'cidaDocUrl', 'cidaDocName', 'followedCompanyIds',
           'verified', 'twoFactorEnabled',
-          'defaultMaterialTier', 'companyId', 'licenseNumber',
+          'defaultMaterialTier', 'offeringType', 'companyId', 'licenseNumber',
           'deactivatedAt', 'deactivationReason', 'notifications',
           'createdAt', 'updatedAt'
         ]) &&
@@ -446,6 +473,7 @@ service cloud.firestore {
         data.verified is bool &&
         isValidOptionalBool(data, 'twoFactorEnabled') &&
         (!('defaultMaterialTier' in data) || data.defaultMaterialTier in ['economy', 'standard', 'premium']) &&
+        (!('offeringType' in data) || data.offeringType in ['products', 'services', 'both']) &&
         isValidOptionalString(data, 'companyId', 1, 128) &&
         isValidOptionalString(data, 'licenseNumber', 0, 80) &&
         isValidOptionalTimestamp(data, 'deactivatedAt') &&
@@ -461,8 +489,8 @@ service cloud.firestore {
           'serviceDistricts', 'serviceCities', 'serviceIds', 'verified',
           'featured', 'licenseNumber', 'insured', 'yearsExperience',
           'responseTimeMins', 'rating', 'reviewCount', 'completedProjects',
-          'whatsappPhone', 'coverColor', 'logoUrl', 'portfolio',
-          'createdAt', 'updatedAt'
+          'whatsappPhone', 'offeringType', 'coverColor', 'coverImageUrl',
+          'logoUrl', 'portfolio', 'createdAt', 'updatedAt'
         ]) &&
         hasRequiredFields(['ownerId', 'name', 'city', 'serviceIds', 'verified', 'featured']) &&
         isValidString(data.ownerId, 1, 128) &&
@@ -484,7 +512,9 @@ service cloud.firestore {
         isValidOptionalNumber(data, 'reviewCount', 0, 1000000) &&
         isValidOptionalNumber(data, 'completedProjects', 0, 1000000) &&
         isValidOptionalString(data, 'whatsappPhone', 0, 30) &&
+        (!('offeringType' in data) || data.offeringType in ['products', 'services', 'both']) &&
         isValidOptionalString(data, 'coverColor', 0, 100) &&
+        isValidOptionalMediaUrl(data, 'coverImageUrl', 200000) &&
         isValidOptionalUrl(data, 'logoUrl') &&
         isValidOptionalList(data, 'portfolio', 30) &&
         isValidOptionalTimestamp(data, 'createdAt') &&
@@ -614,7 +644,8 @@ service cloud.firestore {
       return hasOnlyAllowedFields([
           'senderId', 'senderRole', 'senderName', 'type', 'body',
           'productIds', 'quoteId', 'siteVisit', 'attachmentName',
-          'voiceDurationSec', 'locationCoords', 'briefSummary', 'timestamp'
+          'attachmentUrl', 'audioUrl', 'voiceDurationSec',
+          'locationCoords', 'briefSummary', 'timestamp'
         ]) &&
         hasRequiredFields(['senderId', 'senderRole', 'senderName', 'type', 'body', 'timestamp']) &&
         isValidString(data.senderId, 1, 128) &&
@@ -631,6 +662,8 @@ service cloud.firestore {
           isValidString(data.siteVisit.address, 1, 300)
         )) &&
         isValidOptionalString(data, 'attachmentName', 1, 255) &&
+        isValidOptionalMediaUrl(data, 'attachmentUrl', 200000) &&
+        isValidOptionalMediaUrl(data, 'audioUrl', 200000) &&
         isValidOptionalNumber(data, 'voiceDurationSec', 0, 600) &&
         (!('locationCoords' in data) || (
           isValidMap(data.locationCoords, ['label', 'lat', 'lng']) &&
@@ -791,7 +824,7 @@ service cloud.firestore {
             'name', 'email', 'phone', 'city', 'bio', 'initials',
             'avatarGradient', 'avatarUrl', 'coverUrl', 'cidaDocUrl',
             'cidaDocName', 'followedCompanyIds', 'twoFactorEnabled',
-            'defaultMaterialTier', 'licenseNumber', 'notifications',
+            'defaultMaterialTier', 'offeringType', 'licenseNumber', 'notifications',
             'status', 'deactivatedAt', 'deactivationReason', 'updatedAt'
           ]) &&
           (
@@ -939,7 +972,7 @@ service cloud.firestore {
         isAdmin()
       );
 
-      allow delete: if isAdmin();
+      allow delete: if (isActiveUser() && isConversationParticipant(resource.data)) || isAdmin();
 
       match /messages/{messageId} {
         allow read: if parentConversationExists(conversationId) &&
@@ -958,7 +991,7 @@ service cloud.firestore {
               ) ||
               (
                 request.resource.data.senderRole == 'company' &&
-                parentConversationData(conversationId).companyOwnerId == request.auth.uid
+                isConversationCompanyParticipant(parentConversationData(conversationId))
               )
             )
           ) ||
@@ -967,18 +1000,17 @@ service cloud.firestore {
 
         // Chat messages are immutable records to protect quote/agreement integrity.
         allow update: if false;
-        allow delete: if isAdmin();
+        allow delete: if (
+          isActiveUser() &&
+          parentConversationExists(conversationId) &&
+          isConversationParticipant(parentConversationData(conversationId))
+        ) || isAdmin();
       }
     }
 
     // 6. Quotes (Participants/admin read; company/admin create; homeowner/admin status update)
     match /quotes/{quoteId} {
-      allow read: if (
-        isAuthenticated() && (
-          resource.data.homeownerId == request.auth.uid ||
-          resource.data.companyOwnerId == request.auth.uid
-        )
-      ) || isAdmin();
+      allow read: if isConversationParticipant(resource.data) || isAdmin();
 
       allow create: if isValidQuote(request.resource.data) &&
         request.resource.data.status == 'pending' && (
@@ -989,7 +1021,8 @@ service cloud.firestore {
           ownsCompanyById(request.resource.data.companyId) &&
           parentConversationExists(request.resource.data.conversationId) &&
           parentConversationData(request.resource.data.conversationId).homeownerId == request.resource.data.homeownerId &&
-          parentConversationData(request.resource.data.conversationId).companyOwnerId == request.auth.uid
+          parentConversationData(request.resource.data.conversationId).companyId == request.resource.data.companyId &&
+          isConversationCompanyParticipant(parentConversationData(request.resource.data.conversationId))
         ) ||
         isAdmin()
       );

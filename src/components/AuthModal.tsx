@@ -18,7 +18,11 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import type { UserAccount, UserRole } from "@/types/buildlink";
+import type {
+  CompanyOfferingType,
+  UserAccount,
+  UserRole,
+} from "@/types/buildlink";
 import {
   AVATAR_GRADIENTS,
   computeInitials,
@@ -47,6 +51,7 @@ import { ModalShell } from "./ui/ModalShell";
 export interface CompanyRegistrationMeta {
   districtId: string;
   serviceIds: string[];
+  offeringType: CompanyOfferingType;
   yearsExperience: number;
   tagline?: string;
 }
@@ -90,6 +95,7 @@ export function AuthModal({
   const [districtId, setDistrictId] = useState("colombo");
   const [city, setCity] = useState("Colombo 05 - Nawala / Havelock");
   const [licenseNumber, setLicenseNumber] = useState("");
+  const [offeringType, setOfferingType] = useState<CompanyOfferingType>("both");
   const [yearsExperience, setYearsExperience] = useState(5);
   const [tagline, setTagline] = useState("");
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(() =>
@@ -197,6 +203,7 @@ export function AuthModal({
       twoFactorEnabled: false,
       defaultMaterialTier: "standard",
       companyId: newCompanyId,
+      offeringType: signupRole === "company" ? offeringType : undefined,
       licenseNumber: licenseNumber.trim() || undefined,
       createdAt: new Date().toISOString().slice(0, 10),
       notifications: {
@@ -228,6 +235,7 @@ export function AuthModal({
       signupRole === "company"
         ? {
             districtId,
+            offeringType,
             serviceIds:
               selectedServiceIds.length > 0
                 ? selectedServiceIds
@@ -529,6 +537,35 @@ export function AuthModal({
 
               {signupRole === "company" && (
                 <div className="space-y-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3">
+                  <div className="space-y-1">
+                    <span className="block text-xs font-semibold text-slate-700">
+                      What does your company offer?
+                    </span>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(
+                        [
+                          { id: "both", label: "Products & Services" },
+                          { id: "products", label: "Products Only" },
+                          { id: "services", label: "Services Only" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => setOfferingType(opt.id)}
+                          className={cn(
+                            "rounded-xl border px-2 py-2 text-[11px] font-bold transition cursor-pointer",
+                            offeringType === opt.id
+                              ? "border-teal-600 bg-teal-700 text-white shadow-2xs"
+                              : "border-slate-200 bg-white text-slate-700 hover:border-teal-300"
+                          )}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div className="space-y-1 text-xs font-semibold text-slate-700">
                       <label htmlFor="am-cida" className="block">
@@ -579,31 +616,33 @@ export function AuthModal({
                     />
                   </div>
 
-                  <div className="space-y-1">
-                    <span className="block text-xs font-semibold text-slate-700">
-                      Services Offered
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {SERVICES.map((srv) => {
-                        const selected = selectedServiceIds.includes(srv.id);
-                        return (
-                          <button
-                            key={srv.id}
-                            type="button"
-                            onClick={() => toggleService(srv.id)}
-                            className={cn(
-                              "rounded-full border px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer",
-                              selected
-                                ? "border-teal-600 bg-teal-700 text-white"
-                                : "border-slate-200 bg-white text-slate-600 hover:border-teal-300"
-                            )}
-                          >
-                            {srv.name}
-                          </button>
-                        );
-                      })}
+                  {offeringType !== "products" && (
+                    <div className="space-y-1">
+                      <span className="block text-xs font-semibold text-slate-700">
+                        Services Offered
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {SERVICES.map((srv) => {
+                          const selected = selectedServiceIds.includes(srv.id);
+                          return (
+                            <button
+                              key={srv.id}
+                              type="button"
+                              onClick={() => toggleService(srv.id)}
+                              className={cn(
+                                "rounded-full border px-2.5 py-0.5 text-[10px] font-bold transition cursor-pointer",
+                                selected
+                                  ? "border-teal-600 bg-teal-700 text-white"
+                                  : "border-slate-200 bg-white text-slate-600 hover:border-teal-300"
+                              )}
+                            >
+                              {srv.name}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               )}
 

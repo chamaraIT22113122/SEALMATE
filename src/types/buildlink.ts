@@ -1,5 +1,7 @@
 export type UserRole = "homeowner" | "company" | "admin";
 
+export type CompanyOfferingType = "products" | "services" | "both";
+
 export type ProductTier = "economy" | "standard" | "premium";
 
 export type LeadStage = "new" | "site_visit" | "quoted" | "won" | "completed";
@@ -43,6 +45,8 @@ export interface ConstructionCompany {
   serviceDistricts?: string[]; // additional district ids covered
   serviceCities?: string[]; // specific cities covered
   serviceIds: string[];
+  /** What this company/contractor offers & displays: products only, services only, or both (defaults to "both") */
+  offeringType?: CompanyOfferingType;
   verified: boolean;
   featured: boolean;
   licenseNumber: string;
@@ -61,6 +65,45 @@ export interface ConstructionCompany {
   portfolio: PortfolioItem[];
 }
 
+export interface ProductPackVariant {
+  packSize: string;
+  priceLkr: number;
+  coveragePerUnit: number;
+  sku?: string;
+}
+
+export interface ProductTds {
+  tdsUrl?: string;
+  tdsFileName?: string;
+  skuCodes?: string;
+  chemistry: string;
+  recommendedCoats: number;
+  dryFilmThickness?: string;
+  curingTime?: string;
+  elongation?: string;
+  applicationMethod?: string;
+  surfacePrep?: string;
+  potableWaterSafe?: boolean;
+  uvResistant?: boolean;
+  negativePressureRated?: boolean;
+  crackBridgingMm?: number;
+  suitableSystemIds: string[];
+  /** Optional priority boost (1-100) for primary system match from TDS */
+  systemFitNotes?: string;
+}
+
+export interface AuthorizedDealer {
+  id: string;
+  name: string;
+  address: string;
+  location: string;
+  zone?: string;
+  phone?: string;
+  contactPerson?: string;
+  contactMobile?: string;
+  isOfficialOutlet?: boolean;
+}
+
 export interface ConstructionProduct {
   id: string;
   serviceId: string;
@@ -73,11 +116,17 @@ export interface ConstructionProduct {
   coverageUnit: string;
   warrantyYears: number;
   supplierName: string;
+  supplierPhone?: string;
+  supplierLocation?: string;
+  companyId?: string;
+  addedByAccountId?: string;
   inStock: boolean;
   sponsored?: boolean;
   specs: string[];
   recommendedFor: string;
   imageUrl?: string;
+  tds?: ProductTds;
+  packVariants?: ProductPackVariant[];
 }
 
 export interface QuoteMaterialItem {
@@ -115,7 +164,7 @@ export interface SiteVisit {
   date: string;
   timeSlot: string;
   address: string;
-  status: "requested" | "confirmed" | "completed";
+  status: "requested" | "confirmed" | "declined" | "completed";
 }
 
 export type MessageType =
@@ -145,6 +194,7 @@ export interface ChatMessage {
   };
   attachmentName?: string;
   attachmentUrl?: string;
+  audioUrl?: string;
   voiceDurationSec?: number;
   locationCoords?: {
     label: string;
@@ -310,6 +360,8 @@ export interface UserAccount {
   twoFactorEnabled: boolean;
   defaultMaterialTier: ProductTier;
   companyId?: string;
+  /** For company accounts: "products" | "services" | "both" (defaults to "both") */
+  offeringType?: CompanyOfferingType;
   licenseNumber?: string;
   cidaDocUrl?: string;
   cidaDocName?: string;

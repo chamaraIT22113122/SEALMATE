@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import type {
   AccountNotificationPrefs,
+  CompanyOfferingType,
   ConstructionCompany,
   ConstructionProduct,
   ProductTier,
@@ -120,6 +121,9 @@ export function AccountSettingsModal({
   );
   const [serviceIds, setServiceIds] = useState<string[]>(
     linkedCompany?.serviceIds ?? SERVICES.slice(0, 2).map((s) => s.id)
+  );
+  const [offeringType, setOfferingType] = useState<CompanyOfferingType>(
+    linkedCompany?.offeringType ?? account.offeringType ?? "both"
   );
   const [responseTimeMins, setResponseTimeMins] = useState(
     linkedCompany?.responseTimeMins ?? 15
@@ -241,6 +245,7 @@ export function AccountSettingsModal({
       avatarGradient,
       avatarUrl,
       coverImageUrl,
+      offeringType: account.role === "company" ? offeringType : undefined,
       licenseNumber: licenseNumber.trim() || undefined,
       cidaDocUrl,
       cidaDocName,
@@ -259,6 +264,7 @@ export function AccountSettingsModal({
               serviceIds.length > 0
                 ? serviceIds
                 : linkedCompany?.serviceIds ?? SERVICES.slice(0, 2).map((s) => s.id),
+            offeringType,
             responseTimeMins: Math.max(5, Number(responseTimeMins) || 15),
             insured,
             logoUrl: avatarUrl || linkedCompany?.logoUrl || "/images/logos/sealmate-logo.png",
@@ -691,32 +697,88 @@ export function AccountSettingsModal({
                       </label>
                     </div>
 
-                    {/* Services Offered */}
+                    {/* Business Offering Selector (Products / Services / Both) */}
                     <div className="space-y-1.5">
                       <span className="block text-xs font-semibold text-slate-700">
-                        Services Offered
+                        What does your company show &amp; offer?
                       </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {SERVICES.map((srv) => {
-                          const active = serviceIds.includes(srv.id);
-                          return (
-                            <button
-                              key={srv.id}
-                              type="button"
-                              onClick={() => toggleCompanyService(srv.id)}
+                      <div className="grid grid-cols-3 gap-2">
+                        {(
+                          [
+                            {
+                              id: "both",
+                              label: "Products & Services",
+                              desc: "Show catalog & portfolio",
+                            },
+                            {
+                              id: "products",
+                              label: "Products Only",
+                              desc: "Show products & pricing only",
+                            },
+                            {
+                              id: "services",
+                              label: "Services Only",
+                              desc: "Show services & portfolio only",
+                            },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setOfferingType(opt.id)}
+                            className={cn(
+                              "rounded-xl border p-2.5 text-left transition cursor-pointer",
+                              offeringType === opt.id
+                                ? "border-teal-600 bg-teal-700 text-white shadow-xs"
+                                : "border-slate-200 bg-white text-slate-700 hover:border-teal-300"
+                            )}
+                          >
+                            <span className="block text-xs font-bold">
+                              {opt.label}
+                            </span>
+                            <span
                               className={cn(
-                                "rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer",
-                                active
-                                  ? "border-teal-600 bg-teal-700 text-white"
-                                  : "border-slate-200 bg-white text-slate-600 hover:border-teal-300"
+                                "block text-[10px] mt-0.5",
+                                offeringType === opt.id
+                                  ? "text-teal-100"
+                                  : "text-slate-500"
                               )}
                             >
-                              {srv.name}
-                            </button>
-                          );
-                        })}
+                              {opt.desc}
+                            </span>
+                          </button>
+                        ))}
                       </div>
                     </div>
+
+                    {/* Services Offered (hidden for Products-only accounts) */}
+                    {offeringType !== "products" && (
+                      <div className="space-y-1.5">
+                        <span className="block text-xs font-semibold text-slate-700">
+                          Services Offered
+                        </span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {SERVICES.map((srv) => {
+                            const active = serviceIds.includes(srv.id);
+                            return (
+                              <button
+                                key={srv.id}
+                                type="button"
+                                onClick={() => toggleCompanyService(srv.id)}
+                                className={cn(
+                                  "rounded-full border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer",
+                                  active
+                                    ? "border-teal-600 bg-teal-700 text-white"
+                                    : "border-slate-200 bg-white text-slate-600 hover:border-teal-300"
+                                )}
+                              >
+                                {srv.name}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
 
                     <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
                       <input
@@ -728,114 +790,118 @@ export function AccountSettingsModal({
                       Active Public Liability &amp; Workmen Compensation Insurance
                     </label>
 
-                    {/* Manage Portfolio Projects */}
-                    <div className="border-t border-teal-200/70 pt-3.5 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold text-slate-800">
-                          Portfolio Projects ({linkedCompany?.portfolio.length ?? 0})
-                        </span>
-                        {onOpenAddPortfolio && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              onOpenAddPortfolio();
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full bg-[#0c2d5c] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#092246] cursor-pointer"
-                          >
-                            <FolderPlus className="h-3 w-3 text-amber-400" />
-                            Add Project
-                          </button>
+                    {/* Manage Portfolio Projects (hidden for Products-only accounts) */}
+                    {offeringType !== "products" && (
+                      <div className="border-t border-teal-200/70 pt-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-slate-800">
+                            Portfolio Projects ({linkedCompany?.portfolio.length ?? 0})
+                          </span>
+                          {onOpenAddPortfolio && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClose();
+                                onOpenAddPortfolio();
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full bg-[#0c2d5c] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#092246] cursor-pointer"
+                            >
+                              <FolderPlus className="h-3 w-3 text-amber-400" />
+                              Add Project
+                            </button>
+                          )}
+                        </div>
+                        {linkedCompany && linkedCompany.portfolio.length > 0 ? (
+                          <div className="space-y-1.5">
+                            {linkedCompany.portfolio.map((item) => (
+                              <div
+                                key={item.id}
+                                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-bold text-slate-900 truncate">
+                                    {item.title}
+                                  </p>
+                                  <p className="text-[11px] text-slate-500">
+                                    {item.location} • {item.durationDays}d
+                                  </p>
+                                </div>
+                                {onRemovePortfolioItem && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onRemovePortfolioItem(item.id)}
+                                    className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-slate-500">
+                            No portfolio showcases yet — add your completed waterproofing projects to win more chats.
+                          </p>
                         )}
                       </div>
-                      {linkedCompany && linkedCompany.portfolio.length > 0 ? (
-                        <div className="space-y-1.5">
-                          {linkedCompany.portfolio.map((item) => (
-                            <div
-                              key={item.id}
-                              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-                            >
-                              <div className="min-w-0">
-                                <p className="font-bold text-slate-900 truncate">
-                                  {item.title}
-                                </p>
-                                <p className="text-[11px] text-slate-500">
-                                  {item.location} • {item.durationDays}d
-                                </p>
-                              </div>
-                              {onRemovePortfolioItem && (
-                                <button
-                                  type="button"
-                                  onClick={() => onRemovePortfolioItem(item.id)}
-                                  className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                >
-                                  Remove
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-[11px] text-slate-500">
-                          No portfolio showcases yet — add your completed waterproofing projects to win more chats.
-                        </p>
-                      )}
-                    </div>
+                    )}
 
-                    {/* Manage Company Products */}
-                    <div className="border-t border-teal-200/70 pt-3.5 space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
-                          <Package className="h-3.5 w-3.5 text-teal-700" />
-                          Your Listed Products ({companyProducts.length})
-                        </span>
-                        {onOpenAddProduct && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              onClose();
-                              onOpenAddProduct();
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full bg-teal-700 px-3 py-1 text-[11px] font-bold text-white hover:bg-teal-800 cursor-pointer"
-                          >
-                            <PackagePlus className="h-3 w-3" />
-                            Add Product
-                          </button>
+                    {/* Manage Company Products (hidden for Services-only accounts) */}
+                    {offeringType !== "services" && (
+                      <div className="border-t border-teal-200/70 pt-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                            <Package className="h-3.5 w-3.5 text-teal-700" />
+                            Your Listed Products ({companyProducts.length})
+                          </span>
+                          {onOpenAddProduct && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClose();
+                                onOpenAddProduct();
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full bg-teal-700 px-3 py-1 text-[11px] font-bold text-white hover:bg-teal-800 cursor-pointer"
+                            >
+                              <PackagePlus className="h-3 w-3" />
+                              Add Product
+                            </button>
+                          )}
+                        </div>
+                        {companyProducts.length > 0 ? (
+                          <div className="space-y-1.5">
+                            {companyProducts.map((prod) => (
+                              <div
+                                key={prod.id}
+                                className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-bold text-slate-900 truncate">
+                                    {prod.name}
+                                  </p>
+                                  <p className="text-[11px] text-slate-500">
+                                    {prod.brand} • {formatCurrency(prod.unitPrice)}/{prod.unit}
+                                  </p>
+                                </div>
+                                {onRemoveProduct && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onRemoveProduct(prod.id)}
+                                    className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                  >
+                                    Remove
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-slate-500">
+                            List your waterproofing membranes, primers, or sealants so homeowners can find them.
+                          </p>
                         )}
                       </div>
-                      {companyProducts.length > 0 ? (
-                        <div className="space-y-1.5">
-                          {companyProducts.map((prod) => (
-                            <div
-                              key={prod.id}
-                              className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"
-                            >
-                              <div className="min-w-0">
-                                <p className="font-bold text-slate-900 truncate">
-                                  {prod.name}
-                                </p>
-                                <p className="text-[11px] text-slate-500">
-                                  {prod.brand} • {formatCurrency(prod.unitPrice)}/{prod.unit}
-                                </p>
-                              </div>
-                              {onRemoveProduct && (
-                                <button
-                                  type="button"
-                                  onClick={() => onRemoveProduct(prod.id)}
-                                  className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                >
-                                  Remove
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-[11px] text-slate-500">
-                          List your waterproofing membranes, primers, or sealants so homeowners can find them.
-                        </p>
-                      )}
-                    </div>
+                    )}
 
                     {/* CIDA / Business Registration Proof Upload */}
                     <div className="border-t border-teal-200/70 pt-3.5 space-y-2.5">

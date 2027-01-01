@@ -120,7 +120,9 @@ export function SocialFeedView({
     title?: string;
     caption?: string;
   } | null>(null);
-  const [feedFilter, setFeedFilter] = useState<"all" | "company_showcase" | "homeowner_request">("all");
+  const [feedFilter, setFeedFilter] = useState<
+    "all" | "following" | "company_showcase" | "homeowner_request"
+  >("all");
   const [expandedCommentsPostId, setExpandedCommentsPostId] = useState<string | null>(null);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [replyingToCommentId, setReplyingToCommentId] = useState<string | null>(null);
@@ -157,12 +159,23 @@ export function SocialFeedView({
   };
 
   const filteredPosts = useMemo(() => {
+    const followedNames = new Set(
+      companies
+        .filter((c) => followedCompanyIds.includes(c.id))
+        .map((c) => c.name.trim().toLowerCase())
+    );
+    const isFromFollowed = (post: SocialPost) =>
+      (Boolean(post.companyId) && followedCompanyIds.includes(post.companyId!)) ||
+      followedNames.has(post.authorName.trim().toLowerCase());
+
     return posts
       .filter((post) => {
         if (selectedServiceId !== "all" && post.serviceId !== selectedServiceId) {
           return false;
         }
-        if (feedFilter !== "all" && post.kind !== feedFilter) {
+        if (feedFilter === "following") {
+          if (!isFromFollowed(post)) return false;
+        } else if (feedFilter !== "all" && post.kind !== feedFilter) {
           return false;
         }
         if (activeHashtag) {
@@ -190,9 +203,21 @@ export function SocialFeedView({
           if (a.id === highlightedPostId && b.id !== highlightedPostId) return -1;
           if (b.id === highlightedPostId && a.id !== highlightedPostId) return 1;
         }
-        return Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+        const pinnedDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+        if (pinnedDiff !== 0) return pinnedDiff;
+        // Prioritize posts from followed accounts in the timeline (Facebook-style)
+        return Number(isFromFollowed(b)) - Number(isFromFollowed(a));
       });
-  }, [posts, selectedServiceId, feedFilter, activeHashtag, searchQuery, highlightedPostId]);
+  }, [
+    posts,
+    companies,
+    followedCompanyIds,
+    selectedServiceId,
+    feedFilter,
+    activeHashtag,
+    searchQuery,
+    highlightedPostId,
+  ]);
 
   const renderCaptionWithHashtags = (text: string) => {
     const parts = text.split(/(#[a-zA-Z0-9_]+)/g);
@@ -547,6 +572,13 @@ export function SocialFeedView({
           <div className="flex items-center justify-start sm:justify-center gap-2 pt-1 overflow-x-auto no-scrollbar">
             {[
               { id: "all", label: "All Posts" },
+              {
+                id: "following",
+                label:
+                  followedCompanyIds.length > 0
+                    ? `Following (${followedCompanyIds.length})`
+                    : "Following",
+              },
               { id: "company_showcase", label: "Pro Showcases" },
               { id: "homeowner_request", label: "Community Posts" },
             ].map((pill) => (
@@ -555,7 +587,11 @@ export function SocialFeedView({
                 type="button"
                 onClick={() =>
                   setFeedFilter(
-                    pill.id as "all" | "company_showcase" | "homeowner_request"
+                    pill.id as
+                      | "all"
+                      | "following"
+                      | "company_showcase"
+                      | "homeowner_request"
                   )
                 }
                 className={cn(
