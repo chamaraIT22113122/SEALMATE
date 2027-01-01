@@ -69,6 +69,7 @@ interface ProfileViewProps {
   onRemovePortfolioItem: (portfolioId: string) => void;
   onOpenAddProduct: () => void;
   onRemoveProduct: (productId: string) => void;
+  onToggleProductStock?: (productId: string) => void;
   onOpenDiscover: () => void;
   onNotify: (message: string, tone?: "success" | "info" | "warning") => void;
 }
@@ -97,6 +98,7 @@ export function ProfileView({
   onRemovePortfolioItem,
   onOpenAddProduct,
   onRemoveProduct,
+  onToggleProductStock,
   onOpenDiscover,
   onNotify,
 }: ProfileViewProps) {
@@ -1056,13 +1058,29 @@ export function ProfileView({
                       </p>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveProduct(prod.id)}
-                    className="shrink-0 rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100 cursor-pointer"
-                  >
-                    Remove
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {onToggleProductStock && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleProductStock(prod.id)}
+                        className={cn(
+                          "rounded-lg border px-2.5 py-1 text-[11px] font-bold transition cursor-pointer",
+                          prod.inStock
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                            : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                        )}
+                      >
+                        {prod.inStock ? "In Stock" : "Out of Stock"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onRemoveProduct(prod.id)}
+                      className="rounded-lg bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-100 cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </article>
               ))}
             </div>

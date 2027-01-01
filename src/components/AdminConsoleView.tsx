@@ -5,25 +5,33 @@ import {
   Activity,
   BadgeCheck,
   Ban,
-  Building2,
+  Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
+  CreditCard,
   Database,
   Download,
+  ExternalLink,
+  Eye,
+  FileText,
   FileWarning,
   MessageSquare,
   Package,
   PackagePlus,
+  Plus,
+  RefreshCw,
   Search,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
   Star,
   Trash2,
   TrendingUp,
   UserCheck,
   Users,
+  X,
 } from "lucide-react";
 import type {
   AdminAuditEntry,
@@ -32,6 +40,8 @@ import type {
   ContentReport,
   Conversation,
   ProjectQuote,
+  PromotionPlanType,
+  PromotionSubscription,
   SocialPost,
   UserAccount,
   UserRole,
@@ -44,9 +54,9 @@ import { isFirebaseConfigured } from "@/lib/firebase";
 
 type AdminSection =
   | "accounts"
+  | "promotions"
   | "posts"
   | "reports"
-  | "companies"
   | "reviews"
   | "products"
   | "audit";
@@ -62,6 +72,17 @@ interface AdminConsoleViewProps {
   quotes: ProjectQuote[];
   auditLogs: AdminAuditEntry[];
   reports?: ContentReport[];
+  subscriptions?: PromotionSubscription[];
+  onCreateSubscription?: (payload: {
+    planType: PromotionPlanType;
+    companyId: string;
+    productId?: string;
+    paymentRef: string;
+    activateNow?: boolean;
+  }) => void;
+  onActivateSubscription?: (subscriptionId: string) => void;
+  onRenewSubscription?: (subscriptionId: string) => void;
+  onCancelSubscription?: (subscriptionId: string) => void;
   onResolveReport?: (reportId: string, status: "resolved" | "dismissed") => void;
   onApproveAccount: (accountId: string) => void;
   onToggleSuspendAccount: (accountId: string) => void;
@@ -74,7 +95,6 @@ interface AdminConsoleViewProps {
   onRemoveCompany: (companyId: string) => void;
   onRemoveReview: (reviewId: string) => void;
   onToggleProductSponsored: (productId: string) => void;
-  onToggleProductStock: (productId: string) => void;
   onRemoveProduct: (productId: string) => void;
   onOpenAddProduct: () => void;
   onExportPlatformSnapshot: () => void;
@@ -91,6 +111,11 @@ export function AdminConsoleView({
   quotes,
   auditLogs,
   reports = [],
+  subscriptions = [],
+  onCreateSubscription,
+  onActivateSubscription,
+  onRenewSubscription,
+  onCancelSubscription,
   onResolveReport,
   onApproveAccount,
   onToggleSuspendAccount,
@@ -103,7 +128,6 @@ export function AdminConsoleView({
   onRemoveCompany,
   onRemoveReview,
   onToggleProductSponsored,
-  onToggleProductStock,
   onRemoveProduct,
   onOpenAddProduct,
   onExportPlatformSnapshot,
@@ -114,10 +138,26 @@ export function AdminConsoleView({
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "active" | "suspended" | "deactivated"
   >("all");
+  const [cidaDocOnly, setCidaDocOnly] = useState(false);
   const [postKindFilter, setPostKindFilter] = useState<
     "all" | "company_showcase" | "homeowner_request"
   >("all");
+  const [auditCategoryFilter, setAuditCategoryFilter] = useState<
+    "all" | AdminAuditEntry["category"]
+  >("all");
   const [expandedPostId, setExpandedPostId] = useState<string | null>(null);
+  const [viewingCidaAccount, setViewingCidaAccount] =
+    useState<UserAccount | null>(null);
+  // New Monthly Subscription quick-form state
+  const [newSubCompanyId, setNewSubCompanyId] = useState(
+    companies[0]?.id ?? ""
+  );
+  const [newSubPlan, setNewSubPlan] =
+    useState<PromotionPlanType>("verified_pro");
+  const [newSubProductId, setNewSubProductId] = useState(
+    products[0]?.id ?? ""
+  );
+  const [newSubPaymentRef, setNewSubPaymentRef] = useState("");
   const [confirmTarget, setConfirmTarget] = useState<{
     type: "account" | "post" | "company" | "review" | "product";
     id: string;
@@ -125,6 +165,85 @@ export function AdminConsoleView({
   } | null>(null);
 
   const q = search.trim().toLowerCase();
+
+  const daysUntil = (isoDate: string): number => {
+    const ms = Date.parse(isoDate) - Date.now();
+    return Math.ceil(ms / 86_400_000);
+  };
+
+  const activeSubs = useMemo(
+    () => subscriptions.filter((s) => s.status === "active"),
+    [subscriptions]
+  );
+  const pendingSubsCount = useMemo(
+    () => subscriptions.filter((s) => s.status === "pending_payment").length,
+    [subscriptions]
+  );
+  const expiringSoonCount = useMemo(
+    () =>
+      activeSubs.filter((s) => {
+        const d = daysUntil(s.nextBillingDate);
+        return d >= 0 && d <= 7;
+      }).length,
+    [activeSubs]
+  );
+  const monthlyRecurringRevenue = useMemo(
+    () => activeSubs.reduce((sum, s) => sum + s.monthlyFeeLkr, 0),
+    [activeSubs]
+  );
+
+  const downloadCsv = (filename: string, headers: string[], rows: string[][]) => {
+    const escape = (v: string) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const csv = [
+      headers.map(escape).join(","),
+      ...rows.map((r) => r.map(escape).join(",")),
+    ].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportAccountsCsv = () => {
+    downloadCsv(
+      `sealmate-accounts-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Name", "Role", "Email", "Phone", "City", "Status", "Verified", "License", "Has CIDA Doc", "Joined"],
+      accounts.map((a) => [
+        a.name,
+        a.role,
+        a.email,
+        a.phone,
+        a.city,
+        a.status ?? (a.verified ? "active" : "pending"),
+        a.verified ? "Yes" : "No",
+        a.licenseNumber ?? "",
+        a.cidaDocUrl ? "Yes" : "No",
+        a.createdAt,
+      ])
+    );
+  };
+
+  const handleExportSubscriptionsCsv = () => {
+    downloadCsv(
+      `sealmate-subscriptions-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["ID", "Plan", "Company", "Product", "Monthly Fee (LKR)", "Status", "Payment Ref", "Started", "Next Billing", "Renewals"],
+      subscriptions.map((s) => [
+        s.id,
+        s.planType,
+        s.companyName,
+        s.productName ?? "",
+        String(s.monthlyFeeLkr),
+        s.status,
+        s.paymentRef ?? "",
+        s.startedAt,
+        s.nextBillingDate,
+        String(s.renewalsCount),
+      ])
+    );
+  };
 
   const pendingAccountsCount = useMemo(
     () =>
@@ -167,6 +286,7 @@ export function AdminConsoleView({
       if (statusFilter !== "all" && effectiveStatus !== statusFilter) {
         return false;
       }
+      if (cidaDocOnly && !acc.cidaDocUrl) return false;
       if (!q) return true;
       return (
         acc.name.toLowerCase().includes(q) ||
@@ -175,7 +295,23 @@ export function AdminConsoleView({
         (acc.licenseNumber ?? "").toLowerCase().includes(q)
       );
     });
-  }, [accounts, roleFilter, statusFilter, q]);
+  }, [accounts, roleFilter, statusFilter, cidaDocOnly, q]);
+
+  const filteredSubscriptions = useMemo(() => {
+    if (!q) return subscriptions;
+    return subscriptions.filter(
+      (s) =>
+        s.companyName.toLowerCase().includes(q) ||
+        (s.productName ?? "").toLowerCase().includes(q) ||
+        (s.paymentRef ?? "").toLowerCase().includes(q) ||
+        s.status.toLowerCase().includes(q)
+    );
+  }, [subscriptions, q]);
+
+  const filteredAuditLogs = useMemo(() => {
+    if (auditCategoryFilter === "all") return auditLogs;
+    return auditLogs.filter((l) => l.category === auditCategoryFilter);
+  }, [auditLogs, auditCategoryFilter]);
 
   const filteredPosts = useMemo(() => {
     return posts.filter((post) => {
@@ -255,9 +391,15 @@ export function AdminConsoleView({
   }[] = [
     {
       id: "accounts",
-      label: "Accounts & Approvals",
+      label: "Accounts & CIDA",
       icon: Users,
-      badge: pendingAccountsCount > 0 ? pendingAccountsCount : undefined,
+      badge: pendingAccountsCount > 0 ? pendingAccountsCount : accounts.length,
+    },
+    {
+      id: "promotions",
+      label: "Promotions & Billing",
+      icon: CreditCard,
+      badge: pendingSubsCount > 0 ? pendingSubsCount : activeSubs.length,
     },
     { id: "posts", label: "Posts & Comments", icon: MessageSquare, badge: posts.length },
     {
@@ -266,7 +408,6 @@ export function AdminConsoleView({
       icon: ShieldAlert,
       badge: reports.filter((r) => r.status === "open").length || undefined,
     },
-    { id: "companies", label: "Companies & CIDA", icon: Building2, badge: companies.length },
     { id: "reviews", label: "Reviews", icon: Star, badge: reviews.length },
     { id: "products", label: "Catalog", icon: Package, badge: products.length },
     { id: "audit", label: "Audit Log", icon: Activity, badge: auditLogs.length },
@@ -301,11 +442,19 @@ export function AdminConsoleView({
             </button>
             <button
               type="button"
-              onClick={onExportPlatformSnapshot}
+              onClick={handleExportAccountsCsv}
               className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20 transition cursor-pointer"
             >
               <Download className="h-3.5 w-3.5" />
-              Export Snapshot
+              Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={onExportPlatformSnapshot}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-xs font-bold text-white hover:bg-white/20 transition cursor-pointer"
+            >
+              <Database className="h-3.5 w-3.5" />
+              JSON Backup
             </button>
             <span className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[11px] font-semibold text-slate-200">
               <Database className="h-3.5 w-3.5 text-teal-400" />
@@ -318,11 +467,11 @@ export function AdminConsoleView({
           </div>
         </div>
 
-        {/* KPI Grid */}
-        <div className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {/* Executive KPI Grid */}
+        <div className="mt-5 grid grid-cols-2 lg:grid-cols-5 gap-3">
           <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
             <p className="text-[11px] font-semibold text-slate-300">
-              Total Accounts
+              Accounts &amp; Approvals
             </p>
             <div className="mt-1 flex items-baseline justify-between">
               <span className="text-2xl font-extrabold num-tabular">
@@ -345,6 +494,19 @@ export function AdminConsoleView({
             )}
           </div>
 
+          <div className="rounded-2xl border border-amber-400/25 bg-amber-400/10 p-3.5">
+            <p className="text-[11px] font-semibold text-amber-200">
+              Monthly Promo MRR
+            </p>
+            <p className="mt-1 text-lg font-extrabold num-tabular text-amber-300 truncate">
+              {formatCurrency(monthlyRecurringRevenue)}
+              <span className="text-[10px] font-semibold text-amber-200/80">/mo</span>
+            </p>
+            <p className="text-[10px] text-amber-100 mt-0.5">
+              {activeSubs.length} active • {pendingSubsCount} pending
+            </p>
+          </div>
+
           <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
             <p className="text-[11px] font-semibold text-slate-300">
               Verified Companies
@@ -361,27 +523,27 @@ export function AdminConsoleView({
 
           <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
             <p className="text-[11px] font-semibold text-slate-300">
-              Community Content
+              Community &amp; Reports
             </p>
             <div className="mt-1 flex items-baseline justify-between">
               <span className="text-2xl font-extrabold num-tabular">
                 {posts.length}
               </span>
               <span className="text-[10px] font-semibold text-slate-300">
-                {reviews.length} reviews
+                {reviews.length} rev • {reports.filter((r) => r.status === "open").length} open
               </span>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5">
+          <div className="rounded-2xl border border-white/10 bg-white/5 p-3.5 col-span-2 lg:col-span-1">
             <p className="text-[11px] font-semibold text-slate-300">
               Marketplace Volume
             </p>
-            <p className="mt-1 text-lg font-extrabold num-tabular text-amber-300 truncate">
+            <p className="mt-1 text-lg font-extrabold num-tabular text-emerald-300 truncate">
               {formatCurrency(pipelineValue)}
             </p>
-            <p className="text-[10px] text-emerald-300">
-              Won: {formatCurrency(acceptedQuoteValue)}
+            <p className="text-[10px] text-slate-300">
+              {conversations.length} chats • Won: {formatCurrency(acceptedQuoteValue)}
             </p>
           </div>
         </div>
@@ -519,6 +681,16 @@ export function AdminConsoleView({
                 <option value="deactivated">Deactivated</option>
                 <option value="suspended">Suspended</option>
               </select>
+
+              <label className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={cidaDocOnly}
+                  onChange={(e) => setCidaDocOnly(e.target.checked)}
+                  className="h-3.5 w-3.5 accent-teal-700"
+                />
+                Has CIDA Doc
+              </label>
             </div>
             <span className="text-xs font-semibold text-slate-500">
               Showing {filteredAccounts.length} of {accounts.length} accounts
@@ -533,11 +705,15 @@ export function AdminConsoleView({
             ) : (
               filteredAccounts.map((acc) => {
                 const isSelf = acc.id === currentAdminId;
+                const linkedCmp = acc.companyId
+                  ? companies.find((c) => c.id === acc.companyId)
+                  : undefined;
                 const effectiveStatus =
                   acc.status ?? (acc.verified ? "active" : "pending");
                 const isPending = effectiveStatus === "pending";
                 const isSuspended = effectiveStatus === "suspended";
                 const isDeactivated = effectiveStatus === "deactivated";
+                const isCompanyVerified = linkedCmp ? linkedCmp.verified : acc.verified;
 
                 return (
                   <div
@@ -558,7 +734,7 @@ export function AdminConsoleView({
                           <p className="text-sm font-bold text-slate-900 truncate">
                             {acc.name}
                           </p>
-                          {acc.verified && (
+                          {(acc.verified || isCompanyVerified) && (
                             <BadgeCheck className="h-4 w-4 text-teal-600 shrink-0" />
                           )}
                           <span
@@ -569,6 +745,20 @@ export function AdminConsoleView({
                           >
                             {roleLabel(acc.role)}
                           </span>
+                          {acc.role === "company" && linkedCmp?.offeringType && (
+                            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                              {linkedCmp.offeringType === "products"
+                                ? "Products Only"
+                                : linkedCmp.offeringType === "services"
+                                  ? "Services Only"
+                                  : "Products & Services"}
+                            </span>
+                          )}
+                          {linkedCmp?.featured && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                              ★ Featured Pro
+                            </span>
+                          )}
                           <span
                             className={cn(
                               "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
@@ -597,30 +787,45 @@ export function AdminConsoleView({
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5 truncate">
                           {acc.email} • {acc.city} • Joined {acc.createdAt}
-                          {acc.licenseNumber ? ` • ${acc.licenseNumber}` : ""}
+                          {acc.licenseNumber || linkedCmp?.licenseNumber
+                            ? ` • License: ${acc.licenseNumber || linkedCmp?.licenseNumber}`
+                            : ""}
+                          {linkedCmp ? ` • ★ ${linkedCmp.rating} (${linkedCmp.reviewCount})` : ""}
                         </p>
-                        {acc.cidaDocUrl && (
-                          <a
-                            href={acc.cidaDocUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex items-center gap-1 mt-1 text-[11px] font-bold text-teal-700 hover:underline"
-                          >
-                            ✓ Inspect CIDA Proof ({acc.cidaDocName ?? "Document"})
-                          </a>
-                        )}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                          {acc.cidaDocUrl ? (
+                            <button
+                              type="button"
+                              onClick={() => setViewingCidaAccount(acc)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1 text-[11px] font-bold text-teal-800 hover:bg-teal-100 cursor-pointer"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              View CIDA Document ({acc.cidaDocName ?? "Proof"})
+                            </button>
+                          ) : acc.role === "company" ? (
+                            <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                              <FileText className="h-3 w-3" />
+                              No CIDA document uploaded
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
-                      {(isPending || !acc.verified) && !isSuspended && (
+                      {(isPending || !acc.verified || (linkedCmp && !linkedCmp.verified)) && !isSuspended && (
                         <button
                           type="button"
-                          onClick={() => onApproveAccount(acc.id)}
+                          onClick={() => {
+                            onApproveAccount(acc.id);
+                            if (linkedCmp && !linkedCmp.verified) {
+                              onToggleCompanyVerified(linkedCmp.id);
+                            }
+                          }}
                           className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
                         >
                           <UserCheck className="h-3.5 w-3.5" />
-                          Accept / Approve
+                          {acc.role === "company" ? "Approve & Verify CIDA" : "Accept / Approve"}
                         </button>
                       )}
 
@@ -828,82 +1033,281 @@ export function AdminConsoleView({
         </section>
       )}
 
-      {/* SECTION 3: COMPANIES & CIDA VERIFICATION */}
-      {section === "companies" && (
-        <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm divide-y divide-slate-100">
-          {filteredCompanies.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-500">
-              No companies match your search.
-            </p>
-          ) : (
-            filteredCompanies.map((cmp) => (
-              <div
-                key={cmp.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3.5"
-              >
+      {/* SECTION 2: MONTHLY PROMOTIONS & SUBSCRIPTIONS (META-VERIFIED STYLE) */}
+      {section === "promotions" && (
+        <section className="space-y-4">
+          {/* MRR Analytics Strip */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-amber-800">
+                Monthly Revenue (MRR)
+              </p>
+              <p className="mt-1 text-xl font-extrabold text-slate-900 num-tabular">
+                {formatCurrency(monthlyRecurringRevenue)}
+              </p>
+              <p className="text-[11px] text-amber-700 mt-0.5">
+                Recurring 30-day billing
+              </p>
+            </div>
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
+                Active Subscriptions
+              </p>
+              <p className="mt-1 text-xl font-extrabold text-emerald-900 num-tabular">
+                {activeSubs.length}
+              </p>
+              <p className="text-[11px] text-emerald-700 mt-0.5">
+                Verified Pro &amp; Sponsored
+              </p>
+            </div>
+            <div className="rounded-2xl border border-sky-200 bg-sky-50/60 p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-sky-800">
+                Pending Payment Review
+              </p>
+              <p className="mt-1 text-xl font-extrabold text-sky-900 num-tabular">
+                {pendingSubsCount}
+              </p>
+              <p className="text-[11px] text-sky-700 mt-0.5">
+                Awaiting slip confirmation
+              </p>
+            </div>
+            <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-rose-800">
+                Expiring Within 7 Days
+              </p>
+              <p className="mt-1 text-xl font-extrabold text-rose-900 num-tabular">
+                {expiringSoonCount}
+              </p>
+              <p className="text-[11px] text-rose-700 mt-0.5">
+                Needs monthly renewal
+              </p>
+            </div>
+          </div>
+
+          {/* Record & Activate New Monthly Promotion */}
+          {onCreateSubscription && (
+            <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <p className="text-sm font-bold text-slate-900">{cmp.name}</p>
-                    {cmp.verified && (
-                      <BadgeCheck className="h-4 w-4 text-emerald-600" />
-                    )}
-                    {cmp.featured && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                        Featured
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    License: <span className="font-mono">{cmp.licenseNumber}</span> •{" "}
-                    {cmp.city} • ★ {cmp.rating} ({cmp.reviewCount} reviews)
+                  <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4 text-amber-500" />
+                    Activate Monthly Verification or Sponsored Product
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Billed monthly (30-day cycle like Meta Verified): Verified &amp; Featured Pro (LKR 15,000/mo) or Sponsored Product Boost (LKR 7,500/mo).
                   </p>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => onToggleCompanyVerified(cmp.id)}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer",
-                      cmp.verified
-                        ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
-                        : "bg-[#0c2d5c] text-white hover:bg-[#092246]"
-                    )}
-                  >
-                    <BadgeCheck className="h-3.5 w-3.5" />
-                    {cmp.verified ? "CIDA Verified" : "Approve CIDA"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onToggleCompanyFeatured(cmp.id)}
-                    className={cn(
-                      "inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold cursor-pointer",
-                      cmp.featured
-                        ? "bg-amber-100 text-amber-800 hover:bg-amber-200"
-                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                    )}
-                  >
-                    <TrendingUp className="h-3.5 w-3.5" />
-                    {cmp.featured ? "Featured" : "Promote"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setConfirmTarget({
-                        type: "company",
-                        id: cmp.id,
-                        label: cmp.name,
-                      })
-                    }
-                    className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Remove
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleExportSubscriptionsCsv}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  Export Billing CSV
+                </button>
               </div>
-            ))
+
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-2.5">
+                <select
+                  aria-label="Select company"
+                  value={newSubCompanyId || companies[0]?.id || ""}
+                  onChange={(e) => setNewSubCompanyId(e.target.value)}
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800"
+                >
+                  {companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Select monthly plan"
+                  value={newSubPlan}
+                  onChange={(e) =>
+                    setNewSubPlan(e.target.value as PromotionPlanType)
+                  }
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800"
+                >
+                  <option value="verified_pro">
+                    Verified &amp; Featured Pro (LKR 15,000/mo)
+                  </option>
+                  <option value="sponsored_product">
+                    Sponsored Product (LKR 7,500/mo)
+                  </option>
+                </select>
+
+                {newSubPlan === "sponsored_product" ? (
+                  <select
+                    aria-label="Select product to sponsor"
+                    value={newSubProductId || products[0]?.id || ""}
+                    onChange={(e) => setNewSubProductId(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800"
+                  >
+                    {products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div className="flex items-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-3 py-2 text-[11px] font-semibold text-slate-500">
+                    Verified Badge + Top Featured Placement
+                  </div>
+                )}
+
+                <input
+                  type="text"
+                  value={newSubPaymentRef}
+                  onChange={(e) => setNewSubPaymentRef(e.target.value)}
+                  placeholder="Payment slip / receipt ref..."
+                  className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-teal-600 focus:bg-white focus:outline-none"
+                />
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const targetCompanyId = newSubCompanyId || companies[0]?.id;
+                    if (!targetCompanyId) return;
+                    onCreateSubscription({
+                      planType: newSubPlan,
+                      companyId: targetCompanyId,
+                      productId:
+                        newSubPlan === "sponsored_product"
+                          ? newSubProductId || products[0]?.id
+                          : undefined,
+                      paymentRef: newSubPaymentRef.trim() || `INV-${Date.now().toString().slice(-5)}`,
+                      activateNow: true,
+                    });
+                    setNewSubPaymentRef("");
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-teal-700 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-teal-800 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Activate (30d)
+                </button>
+              </div>
+            </div>
           )}
+
+          {/* Active & Pending Subscriptions List */}
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm divide-y divide-slate-100">
+            {filteredSubscriptions.length === 0 ? (
+              <p className="py-8 text-center text-xs text-slate-500">
+                No monthly subscriptions or promotion requests yet. Companies can submit payment references from Account Settings, or Admin can activate a plan above.
+              </p>
+            ) : (
+              filteredSubscriptions.map((sub) => {
+                const daysLeft = daysUntil(sub.nextBillingDate);
+                const isExpiring = sub.status === "active" && daysLeft <= 7 && daysLeft >= 0;
+                const isOverdue = sub.status === "active" && daysLeft < 0;
+                return (
+                  <div
+                    key={sub.id}
+                    className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 py-3.5"
+                  >
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={cn(
+                            "rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase",
+                            sub.planType === "verified_pro"
+                              ? "bg-amber-100 text-amber-900"
+                              : "bg-indigo-100 text-indigo-800"
+                          )}
+                        >
+                          {sub.planType === "verified_pro"
+                            ? "★ Verified & Featured Pro"
+                            : "Sponsored Product"}
+                        </span>
+                        <p className="text-sm font-bold text-slate-900">
+                          {sub.companyName}
+                          {sub.productName ? ` — ${sub.productName}` : ""}
+                        </p>
+                        <span
+                          className={cn(
+                            "rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
+                            sub.status === "active"
+                              ? isOverdue
+                                ? "bg-rose-100 text-rose-700"
+                                : isExpiring
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-emerald-100 text-emerald-700"
+                              : sub.status === "pending_payment"
+                                ? "bg-sky-100 text-sky-800"
+                                : "bg-slate-200 text-slate-600"
+                          )}
+                        >
+                          {sub.status === "pending_payment"
+                            ? "Pending Payment"
+                            : isOverdue
+                              ? "Overdue"
+                              : isExpiring
+                                ? `Expiring in ${daysLeft}d`
+                                : sub.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-500 flex flex-wrap items-center gap-2">
+                        <strong className="text-slate-800 font-mono">
+                          {formatCurrency(sub.monthlyFeeLkr)}/mo
+                        </strong>
+                        <span>• Ref: <span className="font-mono">{sub.paymentRef || "N/A"}</span></span>
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="h-3 w-3" />
+                          Started {sub.startedAt} • Next billing: <strong>{sub.nextBillingDate}</strong>
+                          {sub.status === "active" && daysLeft >= 0 ? ` (${daysLeft}d left)` : ""}
+                        </span>
+                        <span>• {sub.renewalsCount} cycle{sub.renewalsCount === 1 ? "" : "s"}</span>
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                      {sub.status === "pending_payment" && onActivateSubscription && (
+                        <button
+                          type="button"
+                          onClick={() => onActivateSubscription(sub.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Confirm Payment &amp; Activate
+                        </button>
+                      )}
+                      {sub.status === "active" && onRenewSubscription && (
+                        <button
+                          type="button"
+                          onClick={() => onRenewSubscription(sub.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-teal-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-800 cursor-pointer"
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" />
+                          Renew +1 Month
+                        </button>
+                      )}
+                      {sub.status === "active" && onCancelSubscription && (
+                        <button
+                          type="button"
+                          onClick={() => onCancelSubscription(sub.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                        >
+                          <Ban className="h-3.5 w-3.5" />
+                          Revoke
+                        </button>
+                      )}
+                      {(sub.status === "cancelled" || sub.status === "expired") &&
+                        onActivateSubscription && (
+                          <button
+                            type="button"
+                            onClick={() => onActivateSubscription(sub.id)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+                          >
+                            Reactivate (30d)
+                          </button>
+                        )}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
         </section>
       )}
 
@@ -1004,6 +1408,17 @@ export function AdminConsoleView({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <span
+                    className={cn(
+                      "rounded-lg px-2.5 py-1.5 text-[11px] font-bold border",
+                      prod.inStock
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-rose-50 text-rose-700 border-rose-200"
+                    )}
+                    title="Stock status is managed by the product's company"
+                  >
+                    {prod.inStock ? "In Stock (Company)" : "Out of Stock (Company)"}
+                  </span>
                   <button
                     type="button"
                     onClick={() => onToggleProductSponsored(prod.id)}
@@ -1015,18 +1430,6 @@ export function AdminConsoleView({
                     )}
                   >
                     {prod.sponsored ? "Sponsored ★" : "Sponsor"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onToggleProductStock(prod.id)}
-                    className={cn(
-                      "rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer",
-                      prod.inStock
-                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        : "bg-rose-50 text-rose-700 border border-rose-200"
-                    )}
-                  >
-                    {prod.inStock ? "In Stock" : "Restock"}
                   </button>
                   <button
                     type="button"
@@ -1128,23 +1531,40 @@ export function AdminConsoleView({
       {/* SECTION 6: AUDIT LOG */}
       {section === "audit" && (
         <section className="rounded-3xl border border-slate-200/80 bg-white p-4 sm:p-5 shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
               <FileWarning className="h-4 w-4 text-[#0c2d5c]" />
               Admin Activity Audit Log
             </h2>
-            <span className="text-xs text-slate-500">
-              {auditLogs.length} recorded actions
-            </span>
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="Filter audit log category"
+                value={auditCategoryFilter}
+                onChange={(e) =>
+                  setAuditCategoryFilter(
+                    e.target.value as "all" | AdminAuditEntry["category"]
+                  )
+                }
+                className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-bold text-slate-700"
+              >
+                <option value="all">All Categories ({auditLogs.length})</option>
+                <option value="account">Account</option>
+                <option value="company">Company / Billing</option>
+                <option value="product">Product</option>
+                <option value="post">Post</option>
+                <option value="review">Review</option>
+                <option value="system">System</option>
+              </select>
+            </div>
           </div>
 
-          {auditLogs.length === 0 ? (
+          {filteredAuditLogs.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-200 p-8 text-center text-xs text-slate-500">
-              No administrative actions recorded yet in this session. Approving accounts, removing posts, or updating company status will appear here.
+              No administrative actions recorded for this filter yet.
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
-              {auditLogs.map((entry) => (
+              {filteredAuditLogs.map((entry) => (
                 <div
                   key={entry.id}
                   className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
@@ -1170,6 +1590,101 @@ export function AdminConsoleView({
             </div>
           )}
         </section>
+      )}
+
+      {/* INLINE CIDA VERIFICATION DOCUMENT VIEWER MODAL */}
+      {viewingCidaAccount && viewingCidaAccount.cidaDocUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-xs"
+          onClick={() => setViewingCidaAccount(null)}
+        >
+          <div
+            className="w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-teal-700">
+                  CIDA / Business Verification Document
+                </p>
+                <h3 className="text-base font-extrabold text-slate-900 truncate">
+                  {viewingCidaAccount.name} — {viewingCidaAccount.cidaDocName ?? "Uploaded Proof"}
+                </h3>
+                {viewingCidaAccount.licenseNumber && (
+                  <p className="text-xs text-slate-500 font-mono">
+                    License: {viewingCidaAccount.licenseNumber}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setViewingCidaAccount(null)}
+                className="rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                aria-label="Close document viewer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-auto bg-slate-100 p-4 flex items-center justify-center min-h-[340px]">
+              {viewingCidaAccount.cidaDocUrl.startsWith("data:application/pdf") ||
+              viewingCidaAccount.cidaDocUrl.toLowerCase().endsWith(".pdf") ? (
+                <iframe
+                  src={viewingCidaAccount.cidaDocUrl}
+                  title="CIDA Verification PDF"
+                  className="h-[60vh] w-full rounded-xl border border-slate-200 bg-white"
+                />
+              ) : (
+                <img
+                  src={viewingCidaAccount.cidaDocUrl}
+                  alt={`CIDA verification proof for ${viewingCidaAccount.name}`}
+                  className="max-h-[60vh] w-auto rounded-xl border border-slate-200 shadow-sm object-contain bg-white"
+                />
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-5 py-3.5">
+              <a
+                href={viewingCidaAccount.cidaDocUrl}
+                download={viewingCidaAccount.cidaDocName ?? `${viewingCidaAccount.name}-cida-proof`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Download / Open Full Size
+              </a>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setViewingCidaAccount(null)}
+                  className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onApproveAccount(viewingCidaAccount.id);
+                    if (viewingCidaAccount.companyId) {
+                      const cmp = companies.find(
+                        (c) => c.id === viewingCidaAccount.companyId
+                      );
+                      if (cmp && !cmp.verified) {
+                        onToggleCompanyVerified(cmp.id);
+                      }
+                    }
+                    setViewingCidaAccount(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                >
+                  <BadgeCheck className="h-4 w-4" />
+                  Approve &amp; Verify CIDA
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

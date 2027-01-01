@@ -327,6 +327,30 @@ export interface AdminAuditEntry {
   timestamp: string;
 }
 
+export type PromotionPlanType = "verified_pro" | "sponsored_product";
+
+export type SubscriptionStatus =
+  | "pending_payment"
+  | "active"
+  | "expired"
+  | "cancelled";
+
+export interface PromotionSubscription {
+  id: string;
+  planType: PromotionPlanType;
+  companyId: string;
+  companyName: string;
+  productId?: string;
+  productName?: string;
+  monthlyFeeLkr: number;
+  status: SubscriptionStatus;
+  paymentRef?: string;
+  startedAt: string;
+  nextBillingDate: string;
+  renewalsCount: number;
+  notes?: string;
+}
+
 export interface ContentReport {
   id: string;
   reporterId: string;

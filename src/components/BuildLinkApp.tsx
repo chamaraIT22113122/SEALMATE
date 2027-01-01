@@ -52,6 +52,8 @@ import type {
   MaintenanceReminder,
   ProductTier,
   ProjectQuote,
+  PromotionPlanType,
+  PromotionSubscription,
   SiteVisit,
   SocialPost,
   UserAccount,
@@ -298,6 +300,34 @@ export function BuildLinkApp() {
   const [guestTimedPrompt, setGuestTimedPrompt] = useState(false);
   const [reports, setReports] = useState<ContentReport[]>([]);
   const [deletedProductIds, setDeletedProductIds] = useState<string[]>([]);
+  const [subscriptions, setSubscriptions] = useState<PromotionSubscription[]>([
+    {
+      id: "sub-mk-pro",
+      planType: "verified_pro",
+      companyId: "cmp-megakem",
+      companyName: "Megakem",
+      monthlyFeeLkr: 15000,
+      status: "active",
+      paymentRef: "BOC-2027-0101",
+      startedAt: new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10),
+      nextBillingDate: new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10),
+      renewalsCount: 3,
+    },
+    {
+      id: "sub-cs-prod",
+      planType: "sponsored_product",
+      companyId: "cmp-ceylonseal",
+      companyName: "CeylonSeal Pro",
+      productId: "prd-cs-flexshield-pu",
+      productName: "CeylonSeal FlexShield PU-400",
+      monthlyFeeLkr: 7500,
+      status: "active",
+      paymentRef: "COMB-2027-4492",
+      startedAt: new Date(Date.now() - 25 * 86_400_000).toISOString().slice(0, 10),
+      nextBillingDate: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10),
+      renewalsCount: 1,
+    },
+  ]);
   const [appNotifications, setAppNotifications] = useState<AppNotification[]>(
     []
   );
@@ -678,6 +708,8 @@ export function BuildLinkApp() {
             setReminders(data.reminders as MaintenanceReminder[]);
           if (Array.isArray(data.auditLogs))
             setAuditLogs(data.auditLogs as AdminAuditEntry[]);
+          if (Array.isArray(data.subscriptions))
+            setSubscriptions(data.subscriptions as PromotionSubscription[]);
           if (Array.isArray(data.appNotifications))
             setAppNotifications(
               (data.appNotifications as AppNotification[]).filter(
@@ -974,6 +1006,7 @@ export function BuildLinkApp() {
           reviews,
           reminders,
           auditLogs,
+          subscriptions,
           appNotifications,
           deletedProductIds,
         })
@@ -996,6 +1029,7 @@ export function BuildLinkApp() {
     reviews,
     reminders,
     auditLogs,
+    subscriptions,
     appNotifications,
     deletedProductIds,
   ]);
@@ -1988,12 +2022,160 @@ export function BuildLinkApp() {
     setProducts((prev) =>
       prev.map((p) => (p.id === productId ? { ...p, inStock: !p.inStock } : p))
     );
-    logAdminAction(
-      target.inStock ? "Marked out of stock" : "Restocked product",
-      target.name,
-      "product"
+    notify(
+      `${target.name} marked ${target.inStock ? "Out of Stock" : "In Stock"}`,
+      "info"
     );
-    notify(`Updated stock for ${target.name}`);
+  };
+
+  const applySubscriptionBenefits = (
+    sub: PromotionSubscription,
+    enabled: boolean
+  ) => {
+    if (sub.planType === "verified_pro") {
+      setCompanies((prev) =>
+        prev.map((c) =>
+          c.id === sub.companyId
+            ? { ...c, verified: enabled ? true : c.verified, featured: enabled }
+            : c
+        )
+      );
+      if (enabled) {
+        setAccounts((prev) =>
+          prev.map((a) =>
+            a.companyId === sub.companyId
+              ? { ...a, verified: true, status: "active" }
+              : a
+          )
+        );
+      }
+    } else if (sub.planType === "sponsored_product" && sub.productId) {
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === sub.productId ? { ...p, sponsored: enabled } : p
+        )
+      );
+    }
+  };
+
+  const handleCreateSubscription = (payload: {
+    planType: PromotionPlanType;
+    companyId: string;
+    productId?: string;
+    paymentRef: string;
+    activateNow?: boolean;
+  }) => {
+    const cmp = companies.find((c) => c.id === payload.companyId);
+    const prod = payload.productId
+      ? products.find((p) => p.id === payload.productId)
+      : undefined;
+    const today = new Date().toISOString().slice(0, 10);
+    const next30 = new Date(Date.now() + 30 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const newSub: PromotionSubscription = {
+      id: `sub-${Date.now()}`,
+      planType: payload.planType,
+      companyId: payload.companyId,
+      companyName: cmp?.name ?? "Company",
+      productId: prod?.id,
+      productName: prod?.name,
+      monthlyFeeLkr: payload.planType === "verified_pro" ? 15000 : 7500,
+      status: payload.activateNow ? "active" : "pending_payment",
+      paymentRef: payload.paymentRef,
+      startedAt: today,
+      nextBillingDate: next30,
+      renewalsCount: payload.activateNow ? 1 : 0,
+    };
+    setSubscriptions((prev) => [newSub, ...prev]);
+    if (payload.activateNow) {
+      applySubscriptionBenefits(newSub, true);
+      logAdminAction(
+        "Activated monthly plan",
+        `${newSub.companyName}${newSub.productName ? ` (${newSub.productName})` : ""} — ${newSub.paymentRef}`,
+        "company"
+      );
+      notify(`Activated 30-day monthly plan for ${newSub.companyName}`);
+    } else {
+      notify(
+        `Payment reference ${payload.paymentRef} submitted for Admin approval`,
+        "success"
+      );
+      pushNotification(
+        "Promotion payment submitted",
+        `${newSub.companyName} submitted ${payload.paymentRef} for monthly ${payload.planType === "verified_pro" ? "Verified Pro" : "Sponsored Product"} activation.`,
+        "system"
+      );
+    }
+  };
+
+  const handleActivateSubscription = (subscriptionId: string) => {
+    const target = subscriptions.find((s) => s.id === subscriptionId);
+    if (!target) return;
+    const next30 = new Date(Date.now() + 30 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const updated: PromotionSubscription = {
+      ...target,
+      status: "active",
+      nextBillingDate: next30,
+      renewalsCount: Math.max(1, target.renewalsCount + 1),
+    };
+    setSubscriptions((prev) =>
+      prev.map((s) => (s.id === subscriptionId ? updated : s))
+    );
+    applySubscriptionBenefits(updated, true);
+    logAdminAction(
+      "Confirmed payment & activated plan",
+      `${target.companyName} (${target.paymentRef ?? target.id})`,
+      "company"
+    );
+    notify(`Activated 30-day plan for ${target.companyName}`);
+  };
+
+  const handleRenewSubscription = (subscriptionId: string) => {
+    const target = subscriptions.find((s) => s.id === subscriptionId);
+    if (!target) return;
+    const baseMs = Math.max(Date.now(), Date.parse(target.nextBillingDate) || Date.now());
+    const nextDate = new Date(baseMs + 30 * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    setSubscriptions((prev) =>
+      prev.map((s) =>
+        s.id === subscriptionId
+          ? {
+              ...s,
+              status: "active",
+              nextBillingDate: nextDate,
+              renewalsCount: s.renewalsCount + 1,
+            }
+          : s
+      )
+    );
+    applySubscriptionBenefits(target, true);
+    logAdminAction(
+      "Renewed monthly subscription (+30d)",
+      `${target.companyName} until ${nextDate}`,
+      "company"
+    );
+    notify(`Renewed ${target.companyName} until ${nextDate}`);
+  };
+
+  const handleCancelSubscription = (subscriptionId: string) => {
+    const target = subscriptions.find((s) => s.id === subscriptionId);
+    if (!target) return;
+    setSubscriptions((prev) =>
+      prev.map((s) =>
+        s.id === subscriptionId ? { ...s, status: "cancelled" } : s
+      )
+    );
+    applySubscriptionBenefits(target, false);
+    logAdminAction(
+      "Revoked monthly promotion",
+      `${target.companyName}${target.productName ? ` (${target.productName})` : ""}`,
+      "company"
+    );
+    notify(`Revoked promotion for ${target.companyName}`, "info");
   };
 
   const handleRemoveProduct = (productId: string) => {
@@ -3329,6 +3511,7 @@ export function BuildLinkApp() {
             }}
             onOpenAddProduct={() => setAddProductOpen(true)}
             onRemoveProduct={handleRemoveProduct}
+            onToggleProductStock={handleToggleProductStock}
             onOpenDiscover={() => setActiveTab("discover")}
             onNotify={notify}
           />
@@ -3346,6 +3529,11 @@ export function BuildLinkApp() {
             quotes={quotes}
             auditLogs={auditLogs}
             reports={reports}
+            subscriptions={subscriptions}
+            onCreateSubscription={handleCreateSubscription}
+            onActivateSubscription={handleActivateSubscription}
+            onRenewSubscription={handleRenewSubscription}
+            onCancelSubscription={handleCancelSubscription}
             onResolveReport={(reportId, status) => {
               setReports((prev) =>
                 prev.map((r) => (r.id === reportId ? { ...r, status } : r))
@@ -3413,7 +3601,6 @@ export function BuildLinkApp() {
                 );
               }
             }}
-            onToggleProductStock={handleToggleProductStock}
             onRemoveProduct={handleRemoveProduct}
             onOpenAddProduct={() => setAddProductOpen(true)}
             onExportPlatformSnapshot={handleExportPlatformSnapshot}
@@ -3611,6 +3798,19 @@ export function BuildLinkApp() {
             notify("Portfolio project removed", "info");
           }}
           onRemoveProduct={handleRemoveProduct}
+          onToggleProductStock={handleToggleProductStock}
+          onRequestPromotion={
+            currentAccount.role === "company" && currentAccount.companyId
+              ? (payload) =>
+                  handleCreateSubscription({
+                    planType: payload.planType,
+                    companyId: currentAccount.companyId!,
+                    productId: payload.productId,
+                    paymentRef: payload.paymentRef,
+                    activateNow: false,
+                  })
+              : undefined
+          }
           onExportData={handleExportAccountData}
           onRequestResetDemo={() => setConfirmResetOpen(true)}
           onOpenSwitchAccount={() => setAuthModalMode("signin")}

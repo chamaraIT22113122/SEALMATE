@@ -35,6 +35,7 @@ import type {
   ConstructionCompany,
   ConstructionProduct,
   ProductTier,
+  PromotionPlanType,
   UserAccount,
 } from "@/types/buildlink";
 import { SERVICES } from "@/data/dummy-db";
@@ -69,6 +70,13 @@ interface AccountSettingsModalProps {
   onOpenAddPortfolio?: () => void;
   onRemovePortfolioItem?: (portfolioId: string) => void;
   onRemoveProduct?: (productId: string) => void;
+  onToggleProductStock?: (productId: string) => void;
+  onRequestPromotion?: (payload: {
+    planType: PromotionPlanType;
+    productId?: string;
+    productName?: string;
+    paymentRef: string;
+  }) => void;
   onExportData: () => void;
   onRequestResetDemo: () => void;
   onOpenSwitchAccount: () => void;
@@ -89,6 +97,8 @@ export function AccountSettingsModal({
   onOpenAddPortfolio,
   onRemovePortfolioItem,
   onRemoveProduct,
+  onToggleProductStock,
+  onRequestPromotion,
   onExportData,
   onRequestResetDemo,
   onOpenSwitchAccount,
@@ -125,6 +135,11 @@ export function AccountSettingsModal({
   const [offeringType, setOfferingType] = useState<CompanyOfferingType>(
     linkedCompany?.offeringType ?? account.offeringType ?? "both"
   );
+  const [promoPlan, setPromoPlan] = useState<PromotionPlanType>("verified_pro");
+  const [promoProductId, setPromoProductId] = useState<string>(
+    companyProducts[0]?.id ?? ""
+  );
+  const [promoPaymentRef, setPromoPaymentRef] = useState("");
   const [responseTimeMins, setResponseTimeMins] = useState(
     linkedCompany?.responseTimeMins ?? 15
   );
@@ -883,15 +898,31 @@ export function AccountSettingsModal({
                                     {prod.brand} • {formatCurrency(prod.unitPrice)}/{prod.unit}
                                   </p>
                                 </div>
-                                {onRemoveProduct && (
-                                  <button
-                                    type="button"
-                                    onClick={() => onRemoveProduct(prod.id)}
-                                    className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
-                                  >
-                                    Remove
-                                  </button>
-                                )}
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  {onToggleProductStock && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onToggleProductStock(prod.id)}
+                                      className={cn(
+                                        "rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer",
+                                        prod.inStock
+                                          ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                                          : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                                      )}
+                                    >
+                                      {prod.inStock ? "In Stock" : "Out of Stock"}
+                                    </button>
+                                  )}
+                                  {onRemoveProduct && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onRemoveProduct(prod.id)}
+                                      className="rounded-lg px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                    >
+                                      Remove
+                                    </button>
+                                  )}
+                                </div>
                               </div>
                             ))}
                           </div>
@@ -900,6 +931,104 @@ export function AccountSettingsModal({
                             List your waterproofing membranes, primers, or sealants so homeowners can find them.
                           </p>
                         )}
+                      </div>
+                    )}
+
+                    {/* Monthly Verification & Sponsored Product Promotion Request */}
+                    {onRequestPromotion && (
+                      <div className="border-t border-teal-200/70 pt-3.5 space-y-2.5">
+                        <div>
+                          <span className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
+                            <BadgeCheck className="h-3.5 w-3.5 text-amber-600" />
+                            Monthly Pro Verification &amp; Product Promotion
+                          </span>
+                          <p className="text-[11px] text-slate-500 mt-0.5">
+                            Billed monthly (like Meta Verified). Submit your payment slip reference and Admin will activate your 30-day cycle.
+                          </p>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setPromoPlan("verified_pro")}
+                            className={cn(
+                              "rounded-xl border p-2.5 text-left text-xs transition cursor-pointer",
+                              promoPlan === "verified_pro"
+                                ? "border-amber-500 bg-amber-50 text-amber-950"
+                                : "border-slate-200 bg-white text-slate-700"
+                            )}
+                          >
+                            <span className="block font-extrabold">
+                              Verified &amp; Featured Pro
+                            </span>
+                            <span className="text-[11px] text-slate-600">
+                              LKR 15,000 / month
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setPromoPlan("sponsored_product")}
+                            className={cn(
+                              "rounded-xl border p-2.5 text-left text-xs transition cursor-pointer",
+                              promoPlan === "sponsored_product"
+                                ? "border-amber-500 bg-amber-50 text-amber-950"
+                                : "border-slate-200 bg-white text-slate-700"
+                            )}
+                          >
+                            <span className="block font-extrabold">
+                              Sponsored Product Boost
+                            </span>
+                            <span className="text-[11px] text-slate-600">
+                              LKR 7,500 / month
+                            </span>
+                          </button>
+                        </div>
+                        {promoPlan === "sponsored_product" && companyProducts.length > 0 && (
+                          <select
+                            value={promoProductId || companyProducts[0].id}
+                            onChange={(e) => setPromoProductId(e.target.value)}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800"
+                          >
+                            {companyProducts.map((p) => (
+                              <option key={p.id} value={p.id}>
+                                {p.name} ({formatCurrency(p.unitPrice)})
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            type="text"
+                            value={promoPaymentRef}
+                            onChange={(e) => setPromoPaymentRef(e.target.value)}
+                            placeholder="Bank slip / payment ref (e.g., BOC-2027-8841)"
+                            className="flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 focus:border-teal-600 focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!promoPaymentRef.trim()) {
+                                onNotify("Please enter your payment slip or reference number.", "warning");
+                                return;
+                              }
+                              const chosenProd =
+                                promoPlan === "sponsored_product"
+                                  ? companyProducts.find(
+                                      (p) => p.id === (promoProductId || companyProducts[0]?.id)
+                                    )
+                                  : undefined;
+                              onRequestPromotion({
+                                planType: promoPlan,
+                                productId: chosenProd?.id,
+                                productName: chosenProd?.name,
+                                paymentRef: promoPaymentRef.trim(),
+                              });
+                              setPromoPaymentRef("");
+                            }}
+                            className="shrink-0 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-400 cursor-pointer"
+                          >
+                            Submit Payment
+                          </button>
+                        </div>
                       </div>
                     )}
 
