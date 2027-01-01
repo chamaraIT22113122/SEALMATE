@@ -101,7 +101,7 @@ function buildBrandedResetEmailHtml(resetUrl: string, email: string): string {
           </tr>
           <tr>
             <td style="background:#f8fafc;border-top:1px solid #e2e8f0;padding:18px 24px;text-align:center;font-size:11px;color:#94a3b8;">
-              © 2026 SealMate Sri Lanka · Developed by Eflash
+              © 2026 SealMate Sri Lanka
             </td>
           </tr>
         </table>
